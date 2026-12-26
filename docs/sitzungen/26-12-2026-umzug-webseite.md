@@ -1,6 +1,6 @@
 # Umzug der Webseite ins private Repo
 
-Datum: 26-12-2026 06:06:05
+Datum: 26-12-2026 06:17:19
 
 ## Thema
 
@@ -30,10 +30,10 @@ Ein zweiter Lauf hat den neuen Container gestartet.
 ## Schritte für Nils
 
 1. Im NPM beim Proxy Host `airmirror.nilszh.de` unter SSL *Force SSL* einschalten, die Seite antwortet noch ohne HTTPS.
-2. Prüfen, ob die NPM-Logs nach 14 Tagen gelöscht werden, wie es die Datenschutzerklärung von nilszh.de verspricht.
+2. Erledigt: NPM-Logs werden nach spätestens 14 Tagen gelöscht. `scripts/clean-npm-logs.sh` läuft jede Nacht um 4:15 Uhr per Cron.
 3. Der alte Ordner `AirMirror` auf dem Server kann weg.
 
 ## Commits
 
 - `ecaabbf` Webseite entfernt
-- `nilszh/nilszh`: `318ae48` (PR 1)
+- `nilszh/nilszh`: `318ae48` (PR 1), `db950be` (PR 3, Logs)
