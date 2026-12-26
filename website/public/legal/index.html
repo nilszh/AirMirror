@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal notice | AirMirror</title>
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/png" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+
+<header class="bar">
+  <a class="brand" href="../"><img src="../icon.png" alt="" width="32" height="32">AirMirror</a>
+  <nav aria-label="Main menu">
+    <a href="../#features">Features</a>
+    <a href="../#setup">Setup</a>
+    <a href="../#faq">FAQ</a>
+    <a href="https://github.com/nilszh/AirMirror">GitHub</a>
+    <a class="lang" href="../de/impressum/" lang="de" hreflang="de">Deutsch</a>
+  </nav>
+</header>
+
+<!-- The {{LEGAL_...}} values come from website/.env on the server, see website/README.md. -->
+<main id="content">
+  <section class="text">
+    <h1>Legal notice</h1>
+    <h2>Information under § 5 DDG (Germany)</h2>
+    <p>{{LEGAL_NAME}}<br>{{LEGAL_STREET}}<br>{{LEGAL_CITY}}</p>
+    <h2>Contact</h2>
+    <p>Email: <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a></p>
+    <p>{{LEGAL_CONTACT}}</p>
+    <p>{{LEGAL_EXTRA}}</p>
+  </section>
+</main>
+
+<footer>
+  <p>AirMirror, open source under <a href="https://github.com/nilszh/AirMirror/blob/main/LICENSE">GPL-3.0</a>. <a href="https://github.com/nilszh/AirMirror/issues/new">Report a bug</a> <a href="../legal/">Legal notice</a> <a href="../privacy/">Privacy</a></p>
+  <p>AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc. AirMirror is not affiliated with Apple.</p>
+</footer>
+</body>
+</html>

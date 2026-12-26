@@ -6,3 +6,4 @@
 /third_party/ffmpeg-*/
 __pycache__/
 *.log
+/website/.env
