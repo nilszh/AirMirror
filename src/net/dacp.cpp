@@ -25,7 +25,7 @@ void DacpRemote::Configure(const std::string& dacpId, const std::string& activeR
 
 void DacpRemote::Resolve(uint64_t gen, std::string id) {
     char env[16];
-    if (GetEnvironmentVariableA("AIRGLASS_DEBUG_DACP_PORT", env, sizeof(env))) {  // loopback tests
+    if (GetEnvironmentVariableA("AIRMIRROR_DEBUG_DACP_PORT", env, sizeof(env))) {  // loopback tests
         port_ = uint16_t(atoi(env));
         LOGI("dacp: using test remote on port %u", unsigned(port_.load()));
         if (onAvailable) onAvailable();

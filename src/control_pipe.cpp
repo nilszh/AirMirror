@@ -284,7 +284,7 @@ void ControlPipe::AcceptLoop() {
         HANDLE h = CreateInstance(first);
         if (h == INVALID_HANDLE_VALUE) {
             DWORD e = GetLastError();
-            if (e != lastError) LOGE("pipe: CreateNamedPipe failed %lu (is another AirGlass running?)", e);
+            if (e != lastError) LOGE("pipe: CreateNamedPipe failed %lu (is another AirMirror running?)", e);
             lastError = e;
             if (WaitForSingleObject(stopEvent_, 3000) == WAIT_OBJECT_0) break;
             continue;

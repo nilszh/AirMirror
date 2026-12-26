@@ -32,7 +32,7 @@ std::string DefaultReceiverName() {
     DWORD n = 256;
     std::wstring host;
     if (GetComputerNameExW(ComputerNameDnsHostname, buf, &n)) host.assign(buf, n);
-    if (host.empty()) return "AirGlass";
+    if (host.empty()) return "AirMirror";
     return WideToUtf8(host);
 }
 
@@ -52,7 +52,7 @@ std::wstring MachineConfigPath() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetEnvironmentVariableW(L"ProgramData", buf, MAX_PATH);
     if (n == 0 || n >= MAX_PATH) return L"";
-    return std::wstring(buf) + L"\\AirGlass\\airglass.ini";
+    return std::wstring(buf) + L"\\AirMirror\\airmirror.ini";
 }
 
 void Config::Load() {
@@ -62,7 +62,7 @@ void Config::Load() {
     name = SanitizeReceiverName(WideToUtf8(Read(path, L"receiver", L"name")));
     if (name.empty()) {
         name = SanitizeReceiverName(DefaultReceiverName());
-        if (name.empty()) name = "AirGlass";
+        if (name.empty()) name = "AirMirror";
         dirty = true;
     }
     // A name deployed for the whole machine wins and is never written to the user's config.ini.
@@ -113,12 +113,6 @@ void Config::Load() {
     keepAwake = ReadInt(path, L"display", L"keepawake", 1) != 0;
     wakeDisplay = ReadInt(path, L"display", L"wake", 1) != 0;
     startFull = ReadInt(path, L"window", L"full", 0) != 0;
-    licenseKey = WideToUtf8(Read(path, L"license", L"key"));
-    licenseInstance = WideToUtf8(Read(path, L"license", L"instance"));
-    proUnlocked = _wtoi64(Read(path, L"license", L"unlocked").c_str());
-    proSessions = ReadInt(path, L"license", L"sessions", 0);
-    trialStarted = _wtoi64(Read(path, L"license", L"trial").c_str());
-    trialEndShown = ReadInt(path, L"license", L"trialendshown", 0) != 0;
     askNewDevices = ReadInt(path, L"security", L"askNewDevices", 0) != 0;
     if (!machine.empty() && ReadInt(machine, L"security", L"askNewDevices", 0) != 0) {
         askNewDevices = true;
@@ -172,12 +166,6 @@ void Config::Save() const {
     Write(path, L"window", L"obs", obsMode ? L"1" : L"0");
     Write(path, L"app", L"welcomed", welcomed ? L"1" : L"0");
     Write(path, L"app", L"debuglog", debugLog ? L"1" : L"0");
-    Write(path, L"license", L"key", Utf8ToWide(licenseKey));
-    Write(path, L"license", L"instance", Utf8ToWide(licenseInstance));
-    Write(path, L"license", L"unlocked", std::to_wstring(proUnlocked));
-    Write(path, L"license", L"sessions", std::to_wstring(proSessions));
-    Write(path, L"license", L"trial", std::to_wstring(trialStarted));
-    Write(path, L"license", L"trialendshown", trialEndShown ? L"1" : L"0");
     if (!askManaged) Write(path, L"security", L"askNewDevices", askNewDevices ? L"1" : L"0");
     if (!pinManaged) Write(path, L"security", L"requirePin", requirePin ? L"1" : L"0");
     // The whole [devices] section is rewritten: "key=value" strings, each 0-terminated, then one more 0.

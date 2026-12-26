@@ -83,5 +83,5 @@ private:
     std::thread thread_;
     std::atomic<bool> stop_{false};
     uint64_t packets_ = 0, lost_ = 0, badFrames_ = 0, notAudio_ = 0;
-    FILE* dump_ = nullptr;  // AIRGLASS_DEBUG_AUDIODUMP: decoded music as raw s16le (lossless check)
+    FILE* dump_ = nullptr;  // AIRMIRROR_DEBUG_AUDIODUMP: decoded music as raw s16le (lossless check)
 };

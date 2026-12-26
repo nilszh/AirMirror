@@ -1,4 +1,5 @@
-// AirGlass - AirPlay screen mirroring receiver for Windows with a Liquid Glass popup window.
+// AirMirror - based on AirGlass 1.0.6 (https://github.com/jdkuk/AirGlass), GPL-3.0; modified, see README.md.
+// AirPlay screen mirroring receiver for Windows with a Liquid Glass popup window.
 #include "common.h"
 
 #include <shellapi.h>
@@ -10,7 +11,6 @@
 
 #include "config.h"
 #include "control_pipe.h"
-#include "license.h"
 #include "crypto/crypto.h"
 #include "media/audio_output.h"
 #include "net/airplay_server.h"
@@ -36,9 +36,6 @@ constexpr UINT kMsgPipeLine = WM_APP + 6;     // lParam: std::string* (one JSON 
 constexpr UINT kMsgPipeClients = WM_APP + 7;  // wParam: connected client count
 constexpr UINT kMsgNowPlaying = WM_APP + 8;
 constexpr UINT kMsgMediaDone = WM_APP + 9;    // lParam: MediaResult*
-constexpr UINT kMsgUpgrade = WM_APP + 10;     // free edition: a Pro feature was used (wParam: GlassWindow::ProFeature)
-constexpr UINT kMsgLicenseRevoked = WM_APP + 11;
-constexpr UINT kMsgTrialEnded = WM_APP + 12;
 constexpr UINT kMsgRecordStopped = WM_APP + 13;  // lParam: std::wstring* (finished file), recorder thread
 constexpr UINT kMsgRenamed = WM_APP + 14;        // lParam: RenameResult* (checked on the network)
 constexpr UINT kMsgAskDevice = WM_APP + 15;      // lParam: std::shared_ptr<AdmitRequest>* (connection thread)
@@ -48,7 +45,7 @@ constexpr UINT_PTR kTimerNowPlaying = 1;
 constexpr UINT_PTR kTimerTvGrace = 2;
 constexpr UINT_PTR kTimerNpDebounce = 3;
 constexpr UINT_PTR kTimerPromoteTray = 4;  // first run: retry until Explorer has registered our tray icon
-constexpr UINT kMenuAutostart = 101, kMenuLogs = 102, kMenuQuit = 103, kMenuShow = 104, kMenuPro = 105;
+constexpr UINT kMenuAutostart = 101, kMenuLogs = 102, kMenuQuit = 103, kMenuShow = 104;
 constexpr UINT kMenuShot = 106, kMenuRecord = 107, kMenuMediaFolder = 108, kMenuRename = 109;
 constexpr UINT kMenuObs = 110, kMenuZoom = 111, kMenuDraw = 112, kMenuAskDevices = 113, kMenuForgetDevices = 114;
 constexpr UINT kMenuRequirePin = 115, kMenuForgetPaired = 116, kMenuSwitchWindow = 117;
@@ -64,7 +61,7 @@ struct StartEvent {
 struct MediaJob {
     std::string action, rid;
     double value = 0;
-    uint64_t sid = 0;  // a mirroring session's sender (Pro media keys); 0: the music session (TV Mode)
+    uint64_t sid = 0;  // a mirroring session's sender (media keys); 0: the music session (TV Mode)
 };
 struct MediaResult {
     std::string rid, error;
@@ -161,7 +158,7 @@ std::wstring ExePath() {
 bool AutostartEnabled() {
     wchar_t buf[1024];
     DWORD size = sizeof(buf);
-    return RegGetValueW(HKEY_CURRENT_USER, kRunKey, L"AirGlass", RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS;
+    return RegGetValueW(HKEY_CURRENT_USER, kRunKey, L"AirMirror", RRF_RT_REG_SZ, nullptr, buf, &size) == ERROR_SUCCESS;
 }
 
 void SetAutostart(bool on) {
@@ -169,10 +166,10 @@ void SetAutostart(bool on) {
     if (RegOpenKeyExW(HKEY_CURRENT_USER, kRunKey, 0, KEY_SET_VALUE, &k) != ERROR_SUCCESS) return;
     if (on) {
         std::wstring cmd = L"\"" + ExePath() + L"\" --background";
-        RegSetValueExW(k, L"AirGlass", 0, REG_SZ, reinterpret_cast<const BYTE*>(cmd.c_str()),
+        RegSetValueExW(k, L"AirMirror", 0, REG_SZ, reinterpret_cast<const BYTE*>(cmd.c_str()),
                        DWORD((cmd.size() + 1) * sizeof(wchar_t)));
     } else {
-        RegDeleteValueW(k, L"AirGlass");
+        RegDeleteValueW(k, L"AirMirror");
     }
     RegCloseKey(k);
 }
@@ -229,7 +226,7 @@ private:
     // PIN pairing (UI thread): the setting, applied to the server and re-announced over mDNS.
     void ApplyPinRequired(bool on);
 
-    // Mirroring windows (UI thread). Window 0 always exists; Pro adds window 1, so two devices can mirror at once.
+    // Mirroring windows (UI thread). Two, so two devices can mirror at once.
     bool CreateGlass(int i);
     GlassWindow* Win(int i) { return i == 0 ? &glass_ : i == 1 ? glass2_.get() : nullptr; }
     int WindowOf(uint64_t sid);  // the window showing this live session, or -1
@@ -238,7 +235,6 @@ private:
     GlassWindow& Active();
     void FocusWindow(int i);
     void SwitchWindow();  // Tab: bring the other live window to the front; it gets the tools and the sound
-    void SetPro(bool on);      // every window, and how many sessions the server allows at once
     void UpdateMirrorSinks();
     void SaveRecordingAtEnd(GlassWindow& g, const wchar_t* why);
     void OnSessionSize(uint64_t sid, int w, int h);
@@ -256,13 +252,7 @@ private:
     void PublishStatus();
     void KeepAwake(bool on);
     void MediaLoop();
-    // AirGlass Pro (UI thread).
-    void ShowUpgrade(const std::wstring& reason);
-    void CheckLicenseInBackground();
-    bool Licensed() const { return !cfg_.licenseKey.empty() && !cfg_.licenseInstance.empty(); }
-    // Days left in the free Pro trial: license::kTrialDays before the first session, 0 once it's over.
-    int TrialDaysLeft() const;
-    // Pro tools (UI thread): files go to Pictures\AirGlass and Videos\AirGlass.
+    // Tools (UI thread): files go to Pictures\AirMirror and Videos\AirMirror.
     void TakeScreenshot(GlassWindow& g);
     void ToggleRecording(GlassWindow& g);
     void MirrorMedia(GlassWindow& g, const char* action);
@@ -275,9 +265,8 @@ private:
     Config cfg_;
     static constexpr int kWindows = 2;
     GlassWindow glass_;                    // the first mirroring window
-    std::unique_ptr<GlassWindow> glass2_;  // Pro: the second, made when Pro is on
+    std::unique_ptr<GlassWindow> glass2_;  // the second
     int active_ = 0;
-    bool twoDevicesAsked_ = false;  // free edition: the Pro dialog about two devices was offered (once per run)
     uint64_t noRemoteSaid_ = 0;     // the session whose missing remote control a balloon explained
     AudioOutput audio_;
     AirPlayServer server_;
@@ -289,7 +278,7 @@ private:
     ReceiverInfo ri_;  // as advertised (mDNS) and served (/info)
     std::thread renameThread_;
     bool renaming_ = false;  // the dialog is open or the network check is running
-    bool loopback_ = false, upgradeOpen_ = false;
+    bool loopback_ = false;
     int promoteTries_ = 0;
     // Allow-list: askOn_ mirrors cfg_.askNewDevices for the connection threads; devMu_ guards cfg_.devices,
     // which only the UI thread changes.
@@ -367,7 +356,7 @@ void App::AddTrayIcon() {
     nid.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE | NIF_SHOWTIP;
     nid.uCallbackMessage = kMsgTray;
     nid.hIcon = iconSmall_;
-    std::wstring tip = L"AirGlass — Screen Mirroring as “" + Utf8ToWide(name_) + L"”";
+    std::wstring tip = L"AirMirror — Screen Mirroring as “" + Utf8ToWide(name_) + L"”";
     wcsncpy(nid.szTip, tip.c_str(), 127);
     Shell_NotifyIconW(NIM_ADD, &nid);
     nid.uVersion = NOTIFYICON_VERSION_4;
@@ -380,7 +369,7 @@ void App::UpdateTrayTip() {
     nid.hWnd = msgWnd_;
     nid.uID = 1;
     nid.uFlags = NIF_TIP | NIF_SHOWTIP;
-    std::wstring tip = L"AirGlass — Screen Mirroring as “" + Utf8ToWide(name_) + L"”";
+    std::wstring tip = L"AirMirror — Screen Mirroring as “" + Utf8ToWide(name_) + L"”";
     wcsncpy(nid.szTip, tip.c_str(), 127);
     Shell_NotifyIconW(NIM_MODIFY, &nid);
 }
@@ -391,7 +380,7 @@ bool App::StartMdns() {
     services.push_back({ri_.MacHex() + "@" + ri_.name, "_raop._tcp", server_.Port(), ri_.RaopTxt()});
     std::string host;
     for (char c : DefaultReceiverName()) host += (isalnum(static_cast<unsigned char>(c)) || c == '-') ? c : '-';
-    return mdns_.Start(host + "-AirGlass", services);  // a restart says goodbye for the old name first
+    return mdns_.Start(host + "-AirMirror", services);  // a restart says goodbye for the old name first
 }
 
 void App::RenameReceiver() {
@@ -546,7 +535,6 @@ void App::ShowTrayMenu() {
     if (g.Visible()) AppendMenuW(m, MF_STRING, kMenuShow, live > 1 ? L"Show mirroring windows" : L"Show mirroring window");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     if (g.Visible() && g.SessionLive()) {
-        bool pro = glass_.Pro();
         int wi = WindowOf(g.Session());
         if (live > 1 && wi >= 0) {  // two devices: say which window the tools act on (the one used last)
             std::wstring which = L"Tools for “" + Utf8ToWide(live_[wi].device) + L"”";
@@ -554,7 +542,7 @@ void App::ShowTrayMenu() {
             std::wstring other = L"Switch to “" + Utf8ToWide(live_[1 - wi].device) + L"”\tTab";
             AppendMenuW(m, MF_STRING, kMenuSwitchWindow, other.c_str());
         }
-        AppendMenuW(m, MF_STRING, kMenuShot, pro ? L"Save screenshot\tS" : L"Save screenshot (Pro)…");
+        AppendMenuW(m, MF_STRING, kMenuShot, L"Save screenshot\tS");
         std::wstring rec = L"Start recording\tR";
         if (g.Rec().Active()) {
             int s = int(g.Rec().Seconds());
@@ -562,78 +550,41 @@ void App::ShowTrayMenu() {
             swprintf(t, 64, L"Stop recording (%d:%02d)\tR", s / 60, s % 60);
             rec = t;
         }
-        AppendMenuW(m, MF_STRING, kMenuRecord, pro ? rec.c_str() : L"Start recording (Pro)…");
-        AppendMenuW(m, MF_STRING | (g.ObsMode() ? MF_CHECKED : 0), kMenuObs,
-                    pro ? L"OBS mode\tO" : L"OBS mode (Pro)…");
+        AppendMenuW(m, MF_STRING, kMenuRecord, rec.c_str());
+        AppendMenuW(m, MF_STRING | (g.ObsMode() ? MF_CHECKED : 0), kMenuObs, L"OBS mode\tO");
         AppendMenuW(m, MF_STRING, kMenuZoom,
-                    !pro ? L"Zoom into a region (Pro)…" : g.Zoomed() ? L"Zoom out\tZ" : L"Zoom into a region\tZ");
-        AppendMenuW(m, MF_STRING | (g.DrawMode() ? MF_CHECKED : 0), kMenuDraw,
-                    pro ? L"Draw on screen\tD" : L"Draw on screen (Pro)…");
+                    g.Zoomed() ? L"Zoom out\tZ" : L"Zoom into a region\tZ");
+        AppendMenuW(m, MF_STRING | (g.DrawMode() ? MF_CHECKED : 0), kMenuDraw, L"Draw on screen\tD");
         if (server_.MirrorHasRemote(g.Session())) {  // the sender offers AirPlay remote control (DACP)
-            if (pro) {
-                HMENU media = CreatePopupMenu();
-                AppendMenuW(media, MF_STRING, kMenuPlayPause, L"Play / pause\tSpace");
-                AppendMenuW(media, MF_STRING, kMenuNext, L"Next track\tCtrl+Right");
-                AppendMenuW(media, MF_STRING, kMenuPrev, L"Previous track\tCtrl+Left");
-                AppendMenuW(media, MF_STRING, kMenuVolUp, L"Volume up\tCtrl+Up");
-                AppendMenuW(media, MF_STRING, kMenuVolDown, L"Volume down\tCtrl+Down");
-                AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(media), L"Media controls");
-            } else {
-                AppendMenuW(m, MF_STRING, kMenuPlayPause, L"Media controls (Pro)…");
-            }
+            HMENU media = CreatePopupMenu();
+            AppendMenuW(media, MF_STRING, kMenuPlayPause, L"Play / pause\tSpace");
+            AppendMenuW(media, MF_STRING, kMenuNext, L"Next track\tCtrl+Right");
+            AppendMenuW(media, MF_STRING, kMenuPrev, L"Previous track\tCtrl+Left");
+            AppendMenuW(media, MF_STRING, kMenuVolUp, L"Volume up\tCtrl+Up");
+            AppendMenuW(media, MF_STRING, kMenuVolDown, L"Volume down\tCtrl+Down");
+            AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(media), L"Media controls");
         }
     }
     AppendMenuW(m, MF_STRING, kMenuMediaFolder, L"Open screenshots folder");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    if (Licensed()) {
-        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"AirGlass Pro — thank you!");
-        // Refund eligibility, shown honestly so buyers can quote it when asking for a refund.
-        if (!cfg_.licenseKey.empty() && cfg_.proUnlocked > 0) {
-            long long days = (_time64(nullptr) - cfg_.proUnlocked) / 86400;
-            int sessionsLeft = license::kRefundSessions - cfg_.proSessions;
-            wchar_t line[160];
-            if (days < license::kRefundDays && sessionsLeft > 0)
-                swprintf(line, 160, L"Refundable: %d of %d sessions used, %lld days left", cfg_.proSessions,
-                         license::kRefundSessions, (long long)license::kRefundDays - days);
-            else
-                swprintf(line, 160, L"Pro sessions: %d (refund period over)", cfg_.proSessions);
-            AppendMenuW(m, MF_STRING | MF_GRAYED, 0, line);
-        }
-    }
-#ifndef AIRGLASS_ALWAYS_PRO
-    else {
-        int left = TrialDaysLeft();
-        wchar_t line[96];
-        if (cfg_.trialStarted == 0)
-            swprintf(line, 96, L"Free %d-day Pro trial starts when you mirror", license::kTrialDays);
-        else if (left > 0)
-            swprintf(line, 96, L"Pro trial: %d day%s left", left, left == 1 ? L"" : L"s");
-        else
-            swprintf(line, 96, L"Pro trial ended");
-        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, line);
-        AppendMenuW(m, MF_STRING, kMenuPro, (std::wstring(L"Buy AirGlass Pro (") + license::kPrice + L")…").c_str());
-    }
-#endif
     bool ask = askOn_;
     AppendMenuW(m, MF_STRING | (ask ? MF_CHECKED : 0) | (cfg_.askManaged ? MF_GRAYED : 0), kMenuAskDevices,
-                cfg_.askManaged       ? L"Ask before new devices connect (set by your organisation)"
-                : ask || glass_.Pro() ? L"&Ask before new devices connect"
-                                      : L"&Ask before new devices connect (Pro)…");
+                cfg_.askManaged ? L"Ask before new devices connect (set by your organisation)"
+                                : L"&Ask before new devices connect");
     if (ask || !cfg_.devices.empty())
         AppendMenuW(m, MF_STRING | (cfg_.devices.empty() ? MF_GRAYED : 0), kMenuForgetDevices,
                     L"&Forget allowed and blocked devices");
     bool pin = server_.PinRequired();
     AppendMenuW(m, MF_STRING | (pin ? MF_CHECKED : 0) | (cfg_.pinManaged ? MF_GRAYED : 0), kMenuRequirePin,
-                cfg_.pinManaged       ? L"Require a code to connect (set by your organisation)"
-                : pin || glass_.Pro() ? L"Require a &code to connect"
-                                      : L"Require a &code to connect (Pro)…");
+                cfg_.pinManaged ? L"Require a code to connect (set by your organisation)"
+                                : L"Require a &code to connect");
     if (pin || !cfg_.paired.empty())
         AppendMenuW(m, MF_STRING | (cfg_.paired.empty() ? MF_GRAYED : 0), kMenuForgetPaired,
                     L"Forget &paired devices");
     AppendMenuW(m, MF_STRING | (AutostartEnabled() ? MF_CHECKED : 0), kMenuAutostart, L"Start with Windows");
     AppendMenuW(m, MF_STRING, kMenuLogs, L"Open log folder");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kMenuQuit, L"Quit AirGlass");
+    AppendMenuW(m, MF_STRING, kMenuQuit, L"Quit AirMirror");
     POINT pt;
     GetCursorPos(&pt);
     SetForegroundWindow(msgWnd_);
@@ -649,16 +600,9 @@ void App::ShowTrayMenu() {
         break;
     case kMenuSwitchWindow: SwitchWindow(); break;
     case kMenuRename: RenameReceiver(); break;
-    case kMenuPro: ShowUpgrade(L"Buy once, use it on up to 3 PCs."); break;
-    case kMenuShot:
-        if (glass_.Pro()) TakeScreenshot(g);
-        else PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProScreenshot, 0);
-        break;
-    case kMenuRecord:
-        if (glass_.Pro()) ToggleRecording(g);
-        else PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProRecord, 0);
-        break;
-    case kMenuObs: g.ToggleObsMode(); break;  // these ask for Pro in the free edition
+    case kMenuShot: TakeScreenshot(g); break;
+    case kMenuRecord: ToggleRecording(g); break;
+    case kMenuObs: g.ToggleObsMode(); break;
     case kMenuZoom: g.ToggleRegionZoom(); break;
     case kMenuDraw: g.ToggleDrawMode(); break;
     case kMenuPlayPause: MirrorMedia(g, "playpause"); break;
@@ -668,18 +612,12 @@ void App::ShowTrayMenu() {
     case kMenuVolDown: MirrorMedia(g, "volumedown"); break;
     case kMenuAskDevices:
         if (cfg_.askManaged) break;
-        // Turning it on is Pro; turning it off never is, and a list that is on stays on after the trial, so it
-        // never quietly stops protecting the PC.
-        if (!askOn_ && !glass_.Pro()) {
-            PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProAllowList, 0);
-            break;
-        }
         cfg_.askNewDevices = !askOn_;
         askOn_ = cfg_.askNewDevices;
         cfg_.Save();
         LOGI("devices: ask before new devices connect: %s", askOn_ ? "on" : "off");
         if (askOn_)
-            Balloon(L"AirGlass asks first",
+            Balloon(L"AirMirror asks first",
                     L"When a new device starts mirroring or audio, this PC asks whether to allow it.");
         break;
     case kMenuForgetDevices: {
@@ -695,16 +633,11 @@ void App::ShowTrayMenu() {
     }
     case kMenuRequirePin:
         if (cfg_.pinManaged) break;
-        // As the allow-list: turning it on is Pro, turning it off never is, and it stays on after the trial.
-        if (!server_.PinRequired() && !glass_.Pro()) {
-            PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProPin, 0);
-            break;
-        }
         cfg_.requirePin = !server_.PinRequired();
         cfg_.Save();
         ApplyPinRequired(cfg_.requirePin);
         if (cfg_.requirePin)
-            Balloon(L"AirGlass asks for a code",
+            Balloon(L"AirMirror asks for a code",
                     L"A device connecting for the first time is asked for a code shown on this PC.");
         break;
     case kMenuForgetPaired:
@@ -742,7 +675,7 @@ LRESULT App::Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (ev == WM_LBUTTONUP || ev == NIN_SELECT || ev == NIN_KEYSELECT) {
             if (Active().Visible()) Active().BringToFront();
             else
-                Balloon(L"AirGlass is ready",
+                Balloon(L"AirMirror is ready",
                         L"On your iPhone, iPad or Mac open Screen Mirroring and choose “" + Utf8ToWide(name_) +
                             L"”.");
         }
@@ -750,54 +683,16 @@ LRESULT App::Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case kMsgMirrorStart: {
         std::unique_ptr<StartEvent> e(reinterpret_cast<StartEvent*>(l));
-#ifndef AIRGLASS_ALWAYS_PRO
-        // Free Pro trial: starts with the first real session, decided before the window opens.
-        if (!loopback_ && !Licensed()) {
-            bool starting = cfg_.trialStarted == 0;
-            if (starting) {
-                cfg_.trialStarted = _time64(nullptr);
-                cfg_.Save();
-                LOGI("license: %d-day Pro trial started", license::kTrialDays);
-            }
-            bool on = TrialDaysLeft() > 0;
-            SetPro(on);
-            if (starting)
-                Balloon(L"Your 7-day AirGlass Pro trial has started",
-                        L"Move and resize the glass window, keep it on top (T), take screenshots (S), record with sound "
-                        L"(R), draw (D), zoom into a region (Z) and use OBS mode (O). Full-screen mirroring stays free "
-                        L"after the trial.");
-            else if (!on && !cfg_.trialEndShown) {
-                cfg_.trialEndShown = true;
-                cfg_.Save();
-                PostMessageW(msgWnd_, kMsgTrialEnded, 0, 0);
-            }
-        }
-#endif
         KeepAwake(true);  // before the window shows: the wake nudge must not count as a hover over it
         int wi = e->window > 0 && e->window < kWindows && Win(e->window) ? e->window : 0;
         GlassWindow& g = *Win(wi);
-        uint64_t before = live_[wi].sid;
         bool opening = !g.Visible();  // not a takeover of a window already on screen
-        // Taken over: this window's previous session (the free edition's one session, or in Pro the oldest of two
-        // when a third device starts), and in the free edition any other session too.
-        for (int j = 0; j < kWindows; ++j) {
-            uint64_t old = live_[j].sid;
-            if (!old || old == e->sid || (j != wi && glass_.Pro())) continue;
-            bool otherDevice = live_[j].device != e->name;
-            LOGI("sessions: \"%s\" takes over window %d from session %llu (\"%s\")", e->name.c_str(), j + 1,
-                 (unsigned long long)old, live_[j].device.c_str());
-            if (GlassWindow* o = Win(j)) {
-                if (o->Session() == old) SaveRecordingAtEnd(*o, L"Another device took over.");
-                if (j != wi) {  // the server allowed two before the trial ended: the free edition keeps one
-                    server_.DisconnectMirror(old);
-                    o->EndSession(old);
-                }
-            }
+        // Taken over: this window's previous session (the oldest of two when a third device starts).
+        if (uint64_t old = live_[wi].sid; old && old != e->sid) {
+            LOGI("sessions: \"%s\" takes over window %d from session %llu (\"%s\")", e->name.c_str(), wi + 1,
+                 (unsigned long long)old, live_[wi].device.c_str());
+            if (g.Session() == old) SaveRecordingAtEnd(g, L"Another device took over.");
             EmitStopped(old, "takeover");
-            if (!glass_.Pro() && otherDevice && !twoDevicesAsked_) {
-                twoDevicesAsked_ = true;
-                PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProTwoDevices, 0);
-            }
         }
         // A second window opens beside the first, and under TV Mode the first moves to the other side.
         RECT beside{};
@@ -814,11 +709,6 @@ LRESULT App::Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
         }
         g.BeginSession(e->sid, Utf8ToWide(e->name), e->model, haveBeside && !g.TvControlled() ? &beside : nullptr);
-        if (glass_.Pro() && !loopback_ && !cfg_.licenseKey.empty() && e->sid != before) {
-            ++cfg_.proSessions;  // refund policy counter (see license::kRefundSessions)
-            cfg_.Save();
-            LOGI("license: Pro session %d", cfg_.proSessions);
-        }
         live_[wi] = Announced{e->sid, e->name, e->model, 0, 0};
         tvWin_ = wi;  // TV Mode follows the most recent session
         // The new session has the sound (the server gave it), unless the other window has the keyboard focus.
@@ -913,31 +803,9 @@ LRESULT App::Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
                     if (Win(i)) Win(i)->SetTvControlled(false);
         }
         return 0;
-    case kMsgUpgrade: {
-        const wchar_t* what = w == GlassWindow::kProScreenshot ? L"Screenshots are"
-                              : w == GlassWindow::kProRecord   ? L"Recording is"
-                              : w == GlassWindow::kProObs      ? L"OBS mode is"
-                              : w == GlassWindow::kProZoom     ? L"Region zoom is"
-                              : w == GlassWindow::kProDraw     ? L"Drawing on screen is"
-                              : w == GlassWindow::kProAllowList ? L"Asking before new devices connect is"
-                              : w == GlassWindow::kProPin      ? L"Requiring a code to connect is"
-                              : w == GlassWindow::kProTwoDevices ? L"Mirroring two devices at once is"
-                              : w == GlassWindow::kProMedia    ? L"Media controls for the device are"
-                                                               : L"Windowed mode is";
-        std::wstring reason = std::wstring(what) + L" part of AirGlass Pro.";
-        reason += cfg_.trialStarted                    ? L" Your free trial has ended."
-                  : w == GlassWindow::kProTwoDevices ? L" The free edition mirrors one at a time."
-                                                       : L" The free edition mirrors full screen.";
-        ShowUpgrade(reason);
-        return 0;
-    }
-    case kMsgTrialEnded:
-        ShowUpgrade(L"Your 7-day Pro trial has ended. Keep the glass window, screenshots and recording; "
-                    L"full screen stays free.");
-        return 0;
     case kMsgRecordStopped: {
         std::unique_ptr<std::wstring> file(reinterpret_cast<std::wstring*>(l));
-        Balloon(L"Recording saved", L"The device rotated, so the recording was finished. Saved to Videos\\AirGlass as " +
+        Balloon(L"Recording saved", L"The device rotated, so the recording was finished. Saved to Videos\\AirMirror as " +
                                         file->substr(file->find_last_of(L'\\') + 1) + L". Press R to record again.");
         return 0;
     }
@@ -975,22 +843,11 @@ LRESULT App::Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         ApplyName(r->wanted, r->name);
         return 0;
     }
-    case kMsgLicenseRevoked:
-        LOGW("license: no longer valid; back to the free edition");
-        cfg_.licenseKey.clear();
-        cfg_.licenseInstance.clear();
-        cfg_.proUnlocked = 0;
-        cfg_.proSessions = 0;
-        cfg_.Save();
-        SetPro(false);
-        Balloon(L"AirGlass Pro is no longer active",
-                L"The license key was refunded or disabled. AirGlass keeps working in full-screen mode.");
-        return 0;
     case kMsgShowExisting:
         if (Active().Visible()) Active().BringToFront();
-        else Balloon(L"AirGlass is already running", L"Choose “" + Utf8ToWide(name_) + L"” in Screen Mirroring.");
+        else Balloon(L"AirMirror is already running", L"Choose “" + Utf8ToWide(name_) + L"” in Screen Mirroring.");
         return 0;
-    case WM_CLOSE:  // "AirGlass.exe --quit" from another process
+    case WM_CLOSE:  // "AirMirror.exe --quit" from another process
         PostQuitMessage(0);
         return 0;
     default: break;
@@ -1204,63 +1061,35 @@ void App::OnPipeCommand(const std::string& line) {
     }
 }
 
-void App::ShowUpgrade(const std::wstring& reason) {
-    if (Licensed() || upgradeOpen_) return;
-    if (loopback_) {  // automated tests: never pop a dialog
-        LOGI("license: upgrade dialog suppressed in loopback mode");
-        return;
-    }
-    upgradeOpen_ = true;
-    std::string key, instance;
-    HWND owner = Active().Visible() ? Active().Hwnd() : msgWnd_;
-    if (license::ShowUpgradeDialog(owner, reason, &key, &instance)) {
-        cfg_.licenseKey = key;
-        cfg_.licenseInstance = instance;
-        cfg_.proUnlocked = _time64(nullptr);
-        cfg_.proSessions = 0;
-        cfg_.Save();
-        SetPro(true);
-        LOGI("license: AirGlass Pro unlocked");
-    }
-    upgradeOpen_ = false;
-}
-
-int App::TrialDaysLeft() const {
-    if (cfg_.trialStarted == 0) return license::kTrialDays;
-    long long left = cfg_.trialStarted + (long long)license::kTrialDays * 86400 - _time64(nullptr);
-    return left <= 0 ? 0 : int((left + 86399) / 86400);
-}
-
-// "<known folder>\AirGlass\AirGlass 2026-11-15 10.42.31<tag><ext>"; with ext == nullptr, the folder itself.
+// "<known folder>\AirMirror\AirMirror 15-11-2026 10.42.31<tag><ext>"; with ext == nullptr, the folder itself.
 std::wstring App::MediaFile(REFKNOWNFOLDERID folder, const wchar_t* ext, const wchar_t* tag) {
     std::wstring dir;
     PWSTR p = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(folder, KF_FLAG_CREATE, nullptr, &p))) dir = p;
     CoTaskMemFree(p);
     if (dir.empty()) dir = AppDataDir();
-    dir += L"\\AirGlass";
+    dir += L"\\AirMirror";
     CreateDirectoryW(dir.c_str(), nullptr);
     if (!ext) return dir;
     SYSTEMTIME t;
     GetLocalTime(&t);
     wchar_t name[128];
-    swprintf(name, 128, L"\\AirGlass %04d-%02d-%02d %02d.%02d.%02d%ls%ls", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+    swprintf(name, 128, L"\\AirMirror %02d-%02d-%04d %02d.%02d.%02d%ls%ls", t.wDay, t.wMonth, t.wYear, t.wHour, t.wMinute,
              t.wSecond, tag, ext);
     return dir + name;
 }
 
 // The second window's files say so, so two devices' screenshots or recordings never share a name.
 void App::TakeScreenshot(GlassWindow& g) {
-    if (!glass_.Pro() || !g.Visible()) return;
+    if (!g.Visible()) return;
     g.RequestScreenshot(MediaFile(FOLDERID_Pictures, L".png", &g == &glass_ ? L"" : L" (2)"));
 }
 
 void App::ToggleRecording(GlassWindow& g) {
-    if (!glass_.Pro()) return;
     if (g.Rec().Active()) {
         std::wstring file = g.Rec().Stop();
         if (!file.empty())
-            Balloon(L"Recording saved", L"Saved to Videos\\AirGlass as " + file.substr(file.find_last_of(L'\\') + 1) + L".");
+            Balloon(L"Recording saved", L"Saved to Videos\\AirMirror as " + file.substr(file.find_last_of(L'\\') + 1) + L".");
         return;
     }
     std::string err;
@@ -1268,25 +1097,21 @@ void App::ToggleRecording(GlassWindow& g) {
     if (g.Rec().Start(file, &err))
         Balloon(L"Recording", std::wstring(g.Rec().HasSound() ? L"Recording the mirrored screen and its sound"
                                                               : L"Recording the mirrored screen (picture only)") +
-                                  L" to Videos\\AirGlass. Press R or use the tray menu to stop.");
+                                  L" to Videos\\AirMirror. Press R or use the tray menu to stop.");
     else
         Balloon(L"Couldn't start recording", Utf8ToWide(err));
 }
 
-// Pro media keys and the tray's Media controls: sent to the window's sender through its DACP remote, off the UI
+// Media keys and the tray's Media controls: sent to the window's sender through its DACP remote, off the UI
 // thread (a command can take a couple of seconds on a slow network).
 void App::MirrorMedia(GlassWindow& g, const char* action) {
-    if (!glass_.Pro()) {
-        PostMessageW(msgWnd_, kMsgUpgrade, GlassWindow::kProMedia, 0);
-        return;
-    }
     uint64_t sid = g.Session();
     if (!sid || !g.SessionLive()) return;
     if (!server_.MirrorHasRemote(sid)) {
         LOGI("media: %s: this sender offers no remote control", action);
         if (noRemoteSaid_ != sid) {
             noRemoteSaid_ = sid;
-            Balloon(L"No media controls", L"This device doesn't offer AirPlay remote control (yet), so AirGlass can't "
+            Balloon(L"No media controls", L"This device doesn't offer AirPlay remote control (yet), so AirMirror can't "
                                           L"play, pause, skip or change its volume.");
         }
         return;
@@ -1304,7 +1129,7 @@ void App::SaveRecordingAtEnd(GlassWindow& g, const wchar_t* why) {
     if (!g.Rec().Active()) return;
     std::wstring file = g.Rec().Stop();
     if (!file.empty())
-        Balloon(L"Recording saved", std::wstring(why) + L" Saved to Videos\\AirGlass as " +
+        Balloon(L"Recording saved", std::wstring(why) + L" Saved to Videos\\AirMirror as " +
                                         file.substr(file.find_last_of(L'\\') + 1) + L".");
 }
 
@@ -1353,14 +1178,12 @@ bool App::CreateGlass(int i) {
             }
     };
     g->onTvLayoutChanged = [this, i](bool byUser) { EmitLayout(i, byUser); };
-    // Posted, so the dialog never opens inside the glass window's own input handling.
-    g->onUpgradeRequested = [this](int feature) { PostMessageW(msgWnd_, kMsgUpgrade, WPARAM(feature), 0); };
     g->onScreenshotKey = [this, g] { TakeScreenshot(*g); };
     g->onRecordToggle = [this, g] { ToggleRecording(*g); };
     g->onMediaKey = [this, g](const char* action) { MirrorMedia(*g, action); };
     g->onScreenshot = [this](bool ok, const std::wstring& path) {
         if (ok)
-            Balloon(L"Screenshot saved", L"Saved to Pictures\\AirGlass as " + path.substr(path.find_last_of(L'\\') + 1) +
+            Balloon(L"Screenshot saved", L"Saved to Pictures\\AirMirror as " + path.substr(path.find_last_of(L'\\') + 1) +
                                              L", and the picture is on the clipboard.");
         else
             Balloon(L"Screenshot copied", L"The picture is on the clipboard (the PNG file couldn't be saved).");
@@ -1423,30 +1246,10 @@ void App::SwitchWindow() {
     }
 }
 
-// Pro mirrors two devices at once (the second window is made the first time Pro is on); the free edition one, and
-// a new sender takes over.
-void App::SetPro(bool on) {
-    if (on && !glass2_) CreateGlass(1);
-    glass_.SetPro(on);
-    if (glass2_) glass2_->SetPro(on);
-    UpdateMirrorSinks();
-}
-
 void App::UpdateMirrorSinks() {
     std::vector<FrameSink*> sinks{&glass_};
-    if (glass_.Pro() && glass2_) sinks.push_back(glass2_.get());
+    if (glass2_) sinks.push_back(glass2_.get());
     server_.SetMirrorSinks(sinks);
-}
-
-// Re-checks a stored key once per start. Only a definite "invalid" answer (refund, disabled key)
-// locks Pro again; being offline keeps it.
-void App::CheckLicenseInBackground() {
-    if (cfg_.licenseKey.empty() || cfg_.licenseInstance.empty()) return;
-    std::thread([key = cfg_.licenseKey, instance = cfg_.licenseInstance, target = msgWnd_] {
-        Sleep(15000);  // let start-up (and the network) settle first
-        license::Result r = license::Validate(key, instance);
-        if (r.ok && !r.valid) PostMessageW(target, kMsgLicenseRevoked, 0, 0);
-    }).detach();
 }
 
 void App::MediaLoop() {
@@ -1483,28 +1286,19 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = StaticProc;
     wc.hInstance = inst;
-    wc.lpszClassName = L"AirGlassTray";
+    wc.lpszClassName = L"AirMirrorTray";
     RegisterClassExW(&wc);
-    msgWnd_ = CreateWindowExW(0, L"AirGlassTray", L"AirGlass", 0, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
+    msgWnd_ = CreateWindowExW(0, L"AirMirrorTray", L"AirMirror", 0, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     taskbarCreated_ = RegisterWindowMessageW(L"TaskbarCreated");
 
     if (!CreateGlass(0)) {
-        MessageBoxW(nullptr, L"AirGlass could not initialise Direct3D 11 / DirectComposition.", L"AirGlass",
+        MessageBoxW(nullptr, L"AirMirror could not initialise Direct3D 11 / DirectComposition.", L"AirMirror",
                     MB_ICONERROR);
         return 1;
     }
 
     loopback_ = loopback;
-#ifdef AIRGLASS_ALWAYS_PRO
-    bool pro = true;  // personal build (python build.py --pro)
-#else
-    bool pro = Licensed() || TrialDaysLeft() > 0;  // the trial starts with the first mirroring session
-    // Loopback tests exercise the windowed UI unless AIRGLASS_DEBUG_FREE asks for the free edition.
-    if (loopback) pro = !GetEnvironmentVariableW(L"AIRGLASS_DEBUG_FREE", nullptr, 0);
-    else CheckLicenseInBackground();
-#endif
-    SetPro(pro);
-    LOGI("edition: %s", Licensed() ? "Pro" : pro ? "Pro trial" : "free (full screen only)");
+    CreateGlass(1);  // the second window; without it, one device at a time
 
     if (!loopback) {
         std::vector<std::string> taken = MdnsResponder::BrowseReceiverNames(1.2);
@@ -1550,12 +1344,12 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
     ev.pinPaired = [target](const std::string& key, const std::string& name) {
         PostMessageW(target, kMsgPinPaired, 0, reinterpret_cast<LPARAM>(new PairedDevice{key, name}));
     };
-    // PIN pairing. Loopback tests never need a code unless AIRGLASS_TEST_PIN (4 digits) asks for the PIN path,
+    // PIN pairing. Loopback tests never need a code unless AIRMIRROR_TEST_PIN (4 digits) asks for the PIN path,
     // and they start with no paired devices.
     bool pinOn = cfg_.requirePin;
     if (loopback) {
         wchar_t tp[16] = L"";
-        DWORD n = GetEnvironmentVariableW(L"AIRGLASS_TEST_PIN", tp, 16);
+        DWORD n = GetEnvironmentVariableW(L"AIRMIRROR_TEST_PIN", tp, 16);
         std::string testPin = n == 4 ? WideToUtf8(tp) : std::string();
         pinOn = testPin.size() == 4 &&
                 std::all_of(testPin.begin(), testPin.end(), [](char c) { return c >= '0' && c <= '9'; });
@@ -1576,14 +1370,14 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
     }
     PublishStatus();
     if (!server_.Start(ri, uint16_t(cfg_.port), &glass_, &audio_, ev)) {
-        MessageBoxW(nullptr, L"AirGlass could not open its network port.", L"AirGlass", MB_ICONERROR);
+        MessageBoxW(nullptr, L"AirMirror could not open its network port.", L"AirMirror", MB_ICONERROR);
         return 1;
     }
-    UpdateMirrorSinks();  // Pro: two at once
+    UpdateMirrorSinks();  // two at once
 
     // TV Mode control channel.
     mediaThread_ = std::thread(&App::MediaLoop, this);
-    pipe_.Start(loopback ? L"\\\\.\\pipe\\AirGlass.Control.Loopback" : L"\\\\.\\pipe\\AirGlass.Control",
+    pipe_.Start(loopback ? L"\\\\.\\pipe\\AirMirror.Control.Loopback" : L"\\\\.\\pipe\\AirMirror.Control",
                 [target](const std::string& line) {
                     PostMessageW(target, kMsgPipeLine, 0, reinterpret_cast<LPARAM>(new std::string(line)));
                 },
@@ -1593,7 +1387,7 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
     if (!loopback) {
         if (!StartMdns()) {
             LOGE("mDNS responder failed to start; the receiver will not be discoverable");
-            Balloon(L"AirGlass: discovery problem",
+            Balloon(L"AirMirror: discovery problem",
                     L"Could not open the Bonjour/mDNS port (UDP 5353). Devices may not see this PC.");
         }
     }
@@ -1603,7 +1397,7 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
         cfg_.Save();
         SetTimer(msgWnd_, kTimerPromoteTray, 1000, nullptr);
         if (background) {
-            Balloon(L"AirGlass is ready",
+            Balloon(L"AirMirror is ready",
                     L"On your iPhone, iPad or Mac open Screen Mirroring and choose “" + Utf8ToWide(name_) + L"”.");
         } else {
             bool autostart = AutostartEnabled();
@@ -1611,7 +1405,7 @@ int App::Run(HINSTANCE inst, bool background, bool loopback) {
             if (autostart != AutostartEnabled()) SetAutostart(autostart);
         }
     } else if (!loopback && !background) {
-        Balloon(L"AirGlass is ready",
+        Balloon(L"AirMirror is ready",
                 L"On your iPhone, iPad or Mac open Screen Mirroring and choose “" + Utf8ToWide(name_) + L"”.");
     }
 
@@ -1670,7 +1464,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     }
 
     if (cmd.find(L"--quit") != std::wstring::npos) {
-        HWND other = FindWindowW(L"AirGlassTray", nullptr);
+        HWND other = FindWindowW(L"AirMirrorTray", nullptr);
         if (!other) return 1;
         PostMessageW(other, WM_CLOSE, 0, 0);
         for (int i = 0; i < 50 && IsWindow(other); ++i) Sleep(100);
@@ -1678,9 +1472,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     }
 
     bool loopback = cmd.find(L"--loopback") != std::wstring::npos;
-    HANDLE single = CreateMutexW(nullptr, TRUE, loopback ? L"Local\\AirGlass.Loopback" : L"Local\\AirGlass.SingleInstance");
+    HANDLE single = CreateMutexW(nullptr, TRUE, loopback ? L"Local\\AirMirror.Loopback" : L"Local\\AirMirror.SingleInstance");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        HWND other = loopback ? nullptr : FindWindowW(L"AirGlassTray", nullptr);
+        HWND other = loopback ? nullptr : FindWindowW(L"AirMirrorTray", nullptr);
         if (other) PostMessageW(other, kMsgShowExisting, 0, 0);
         return 0;
     }
@@ -1688,9 +1482,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     Config peek;
     peek.Load();
     bool debug = peek.debugLog || cmd.find(L"--debug") != std::wstring::npos;
-    LogInit(AppDataDir() + (loopback ? L"\\airglass-loopback.log" : L"\\airglass.log"),
+    LogInit(AppDataDir() + (loopback ? L"\\airmirror-loopback.log" : L"\\airmirror.log"),
             debug ? LogLevel::Debug : LogLevel::Info);
-    LOGI("AirGlass starting (%s%s)", background ? "background" : "interactive", loopback ? ", loopback test mode" : "");
+    LOGI("AirMirror starting (%s%s)", background ? "background" : "interactive", loopback ? ", loopback test mode" : "");
     {
         wchar_t ws[128] = L"?", dk[128] = L"?";
         DWORD need = 0;
@@ -1703,7 +1497,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmdLine, int) {
     if (loopback) net::SetLoopbackOnly(true);
 
     if (!crypto::SelfTest()) {
-        MessageBoxW(nullptr, L"AirGlass crypto self-test failed. See the log for details.", L"AirGlass", MB_ICONERROR);
+        MessageBoxW(nullptr, L"AirMirror crypto self-test failed. See the log for details.", L"AirMirror", MB_ICONERROR);
         return 1;
     }
     net::Startup();

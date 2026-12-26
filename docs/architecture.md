@@ -1,10 +1,10 @@
-# AirGlass — design
+# AirMirror — design
 
 A native Windows AirPlay screen-mirroring receiver. It lives in the tray, advertises
 itself on the LAN, and when an iPhone / iPad / Mac starts Screen Mirroring to it, a
 Liquid-Glass window pops up showing the stream. Stop mirroring and the window melts away.
 
-Everything is one self-contained `AirGlass.exe` (C++20, Win32, D3D11, DirectComposition,
+Everything is one self-contained `AirMirror.exe` (C++20, Win32, D3D11, DirectComposition,
 WASAPI) plus FFmpeg's `avcodec`/`avutil` DLLs for decoding. No Bonjour, no GStreamer, no
 .NET, no admin rights needed to run.
 
@@ -14,7 +14,7 @@ WASAPI) plus FFmpeg's `avcodec`/`avutil` DLLs for decoding. No Bonjour, no GStre
 
 | Moment | What the user sees |
 |---|---|
-| Idle | Nothing but a tray icon ("AirGlass — ready as *Living Room*"). |
+| Idle | Nothing but a tray icon ("AirMirror — ready as *Living Room*"). |
 | Phone picks "Living Room" in Screen Mirroring | Within ~100 ms a glass slab springs in (scale .92→1, fade, lift) in the phone's shape, showing a slow aurora gradient, a pulsing AirPlay glyph and "*Taylor's iPhone* · Connecting…". |
 | First frame decodes | The video resolves out of a blur (≈350 ms), aspect-locked inside a thin refractive glass bezel. |
 | Phone rotates | The window morphs portrait⇄landscape with a spring (centre fixed, long side preserved), video re-fits live. |
@@ -47,7 +47,7 @@ the colours of the video edge (so the glass tints itself to whatever is on scree
 ## 2. Architecture
 
 ```
-                ┌────────────── AirGlass.exe ───────────────────────────────┐
+                ┌────────────── AirMirror.exe ───────────────────────────────┐
  iPhone/Mac     │  mDNS responder (UDP 5353, own implementation)            │
    ─ Bonjour ─▶ │    _airplay._tcp + _raop._tcp, TXT records, A per iface   │
                 │                                                          │
@@ -81,14 +81,14 @@ the colours of the video edge (so the glass tints itself to whatever is on scree
 Each glass window has one D3D11 device (BGRA + video support, multithread-protected) shared by
 its decoder, D2D (text) and its renderer; a recursive GPU lock per window serialises
 immediate-context use (also handed to FFmpeg's D3D11VA lock callbacks). With two devices
-mirroring (Pro, §10) there are two windows, each with its own device, swap chain,
+mirroring (§10) there are two windows, each with its own device, swap chain,
 DirectComposition target, render thread, decoder and recorder; nothing GPU-side is shared.
 
 ## 3. Protocol (AirPlay 2 "legacy pairing" mirroring, as spoken by iOS/macOS)
 
 1. **Discovery** — our own mDNS responder answers PTR/SRV/TXT/A for
    `<Name>._airplay._tcp.local` and `AABBCCDDEEFF@<Name>._raop._tcp.local`, host
-   `<Name>-AirGlass.local`, announces 3× at start, goodbye on exit. Features
+   `<Name>-AirMirror.local`, announces 3× at start, goodbye on exit. Features
    `0x5A7FFEE6,0x0` (screen mirroring + audio + legacy pairing, no URL/HLS video).
 2. **GET /info** — binary plist: deviceID, features, pk, name, model `AppleTV3,2`,
    displays[{width,height,refreshRate,maxFPS…}] (display = the monitor's shape capped at
@@ -139,17 +139,17 @@ Two passes per new video frame, one per UI frame:
 
 ## 5. Robustness
 * Session take-over: when every window is in use, a new sender replaces the oldest session (free edition: the one
-  session; Pro: the older of two). See §10.
+  session: the older of two). See §10.
 * Dismiss on TEARDOWN, iOS 27 "full TEARDOWN without 110", mirror socket close or NTP
   timeout.
 * Audio: 3× redundant ELD packets de-duplicated by sequence number, gaps concealed,
   resend requests for ALAC, adaptive-rate jitter buffer (±0.3 %), device-change recovery.
 * Decoder: hardware D3D11VA with automatic software fallback.
-* Log: `%LOCALAPPDATA%\AirGlass\airglass.log`. Config: `%LOCALAPPDATA%\AirGlass\config.ini`
+* Log: `%LOCALAPPDATA%\AirMirror\airmirror.log`. Config: `%LOCALAPPDATA%\AirMirror\config.ini`
   (`name=`, display override, persistent device id + Ed25519 key).
 
 ## 6. Deployment
-* Installed to `%LOCALAPPDATA%\Programs\AirGlass`, Start-menu shortcut, starts with
+* Installed to `%LOCALAPPDATA%\Programs\AirMirror`, Start-menu shortcut, starts with
   Windows (toggle in tray menu), single instance.
 * Windows Firewall: one inbound allow rule for the exe (all profiles, because many home
   networks are classified as *Public*).
@@ -157,14 +157,14 @@ Two passes per new video frame, one per UI frame:
 ## 7. Verification
 * Crypto self-tests (RFC 7748 X25519, RFC 8032 Ed25519, NIST AES-CTR/CBC, SHA-512, SHA-1,
   AES-GCM with 96-bit and 16-byte nonces).
-* `airglass_test srp`: RFC 5054 appendix B vectors and an AirPlay-variant vector computed
-  independently; `airglass_test pin` runs the whole PIN exchange against a loopback receiver.
+* `airmirror_test srp`: RFC 5054 appendix B vectors and an AirPlay-variant vector computed
+  independently; `airmirror_test pin` runs the whole PIN exchange against a loopback receiver.
 * bplist reader/writer cross-checked against Python `plistlib`.
-* `airglass_test.exe` — a loopback AirPlay *sender* that performs the full handshake
+* `airmirror_test.exe` — a loopback AirPlay *sender* that performs the full handshake
   (pair-verify, FairPlay, SETUP), then streams encrypted H.264 (portrait → landscape to
   exercise the rotation morph) and encrypted AAC, then tears down; plus an mDNS browse.
 * `--loopback` mode (127.0.0.1 only, no mDNS) and a headless snapshot mode
-  (`AIRGLASS_DEBUG_SNAPSHOT`, window stays hidden, frames written as images) for visual checks
+  (`AIRMIRROR_DEBUG_SNAPSHOT`, window stays hidden, frames written as images) for visual checks
   without popping windows: `tools\snapshots.ps1`, `tools\e2e.ps1`.
 
 ## 8. As built — decisions made during implementation
@@ -181,7 +181,7 @@ Two passes per new video frame, one per UI frame:
 
 ## 9. Control pipe, music and audio quality (added later)
 
-**Control pipe** `\\.\pipe\AirGlass.Control` (`src/control_pipe.*`): JSON lines both ways,
+**Control pipe** `\\.\pipe\AirMirror.Control` (`src/control_pipe.*`): JSON lines both ways,
 current-user-only DACL, remote clients rejected, multiple clients, a client that stops reading is
 dropped after 500 ms. It lets a living-room shell ("TV Mode") place and drive the window. While a
 client is connected the window is *TV-controlled*: topmost, `WS_EX_NOACTIVATE` + `MA_NOACTIVATE` (the remote
@@ -196,7 +196,7 @@ standalone behaviour (a TV-server restart doesn't flicker it).
 **Music (audio-only AirPlay)**: an ALAC/AAC stream on a connection without a mirror stream is a
 *music session* (no window). `SET_PARAMETER` carries DMAP track info (`minm/asar/asal/astm`),
 `progress: start/current/end` (RTP time) and artwork (`image/jpeg|png`, written atomically to
-`%LOCALAPPDATA%\AirGlass\nowplaying.*`). Play state comes from FLUSH (`RTP-Info` seq drops stale
+`%LOCALAPPDATA%\AirMirror\nowplaying.*`). Play state comes from FLUSH (`RTP-Info` seq drops stale
 packets) and packet flow. Position = progress anchor + elapsed while playing. The sender's
 `DACP-ID`/`Active-Remote` headers are resolved with a one-shot mDNS SRV query for
 `iTunes_Ctrl_<id>._dacp._tcp`, then `GET /ctrl-int/1/{playpause,nextitem,previtem,...}`.
@@ -211,21 +211,21 @@ Events are debounced (40 ms) plus a 5 s position heartbeat.
   as a moving 2-tap average (up to −6 dB at 19.5 kHz, 15 dB SNR at 10 kHz). New path: the WASAPI
   stream opens in the engine's mix format and `SincResampler` (128-tap Kaiser β=10 windowed sinc,
   1024 phases) does the single conversion plus drift tracking: 105–120 dB SNR, 0.000 dB gain from
-  1 to 19.5 kHz (`airglass_test resampler`). Drift steering is slew-limited (music ≤ 0.05 %/s).
+  1 to 19.5 kHz (`airmirror_test resampler`). Drift steering is slew-limited (music ≤ 0.05 %/s).
 * Music buffers 230 ms (≈ the 11025-frame latency RECORD reports), waits up to 200 ms for
   retransmissions with up to three resend requests, and keeps timing with silence for a truly lost
   packet; the jitter target grows only when a stall recovers quickly (not on pause/end).
 
-**Verification**: `airglass_test music` (iOS-like 352-sample ALAC frames, DMAP, artwork, progress,
+**Verification**: `airmirror_test music` (iOS-like 352-sample ALAC frames, DMAP, artwork, progress,
 FLUSH pause, retransmission service, fake DACP server) against `--loopback` with
-`AIRGLASS_DEBUG_AUDIODUMP` (decoded PCM was bit-identical to the sent PCM) and
-`AIRGLASS_DEBUG_DACP_PORT`; a Node pipe client checked the control-pipe events and commands end
+`AIRMIRROR_DEBUG_AUDIODUMP` (decoded PCM was bit-identical to the sent PCM) and
+`AIRMIRROR_DEBUG_DACP_PORT`; a Node pipe client checked the control-pipe events and commands end
 to end.
 
-## 10. Two devices at once (Pro)
+## 10. Two devices at once
 
 **Sessions.** `AirPlayServer` keeps a list of *sinks* (`SetMirrorSinks`): the glass windows a mirror stream can draw
-on. The free edition gives it one window, Pro two (the second `GlassWindow` is made the first time Pro is on, so it
+on, two of them (the second `GlassWindow` is made at start-up, so it
 exists before any sender asks for it). When a connection sets up its type-110 stream, `ClaimMirror` picks the sink on
 the connection's own thread, before the `MirrorStream` starts: a free one, or, when all are in use, the **oldest**
 session's, which is kicked (RTSP socket shut, its streams stop). With one sink that is exactly the old takeover. The

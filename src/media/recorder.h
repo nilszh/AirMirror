@@ -1,4 +1,4 @@
-// AirGlass Pro: records the mirrored screen, with its sound, to MP4.
+// Records the mirrored screen, with its sound, to MP4.
 //
 // The sender's H.264 stream is copied into the file (FFmpeg's MP4 muxer, no re-encode), so a
 // recording costs almost no CPU and keeps the original quality. A recording has to begin on a

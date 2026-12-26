@@ -48,7 +48,7 @@ private:
     const net::Ipv4Iface* IfaceFor(uint32_t ifIndex, in_addr src) const;
     void SendTo(const std::vector<uint8_t>& pkt, const sockaddr_in& to, const net::Ipv4Iface* iface);
 
-    std::string host_;  // "Office-AirGlass"
+    std::string host_;  // "Office-AirMirror"
     std::vector<Service> services_;
     std::vector<std::vector<uint8_t>> txtRdata_;
     SOCKET sock_ = INVALID_SOCKET;

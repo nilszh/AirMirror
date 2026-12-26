@@ -43,26 +43,20 @@ jobs:
       - name: Build (release)
         run: python build.py
 
-      - name: Build (Pro personal build compiles too)
-        run: python build.py --pro
-
-      - name: Rebuild release (the artifact must be the free edition)
-        run: python build.py
-
       - name: Crypto self-test
         run: |
-          $p = Start-Process build/AirGlass.exe -ArgumentList '--selftest' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA/AirGlass/selftest.log"; exit 1 }
+          $p = Start-Process build/AirMirror.exe -ArgumentList '--selftest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA/AirMirror/selftest.log"; exit 1 }
           'PASS crypto self-test'
 
       - name: Resampler quality
-        run: ./build/airglass_test.exe resampler
+        run: ./build/airmirror_test.exe resampler
 
       - name: SRP-6a for PIN pairing (RFC 5054 vectors, AirPlay variant)
-        run: ./build/airglass_test.exe srp
+        run: ./build/airmirror_test.exe srp
 
       - name: bplist cross-check (C++ vs Python plistlib)
-        run: python tools/bplist_check.py "$env:RUNNER_TEMP/bplist" build/airglass_test.exe
+        run: python tools/bplist_check.py "$env:RUNNER_TEMP/bplist" build/airmirror_test.exe
 
       - name: Generate test media
         run: |
@@ -73,57 +67,51 @@ jobs:
           & $ff -hide_banner -loglevel error -y -f lavfi -i "sine=f=440:d=6" -ac 2 -ar 44100 -c:a alac build/testmedia/music_alac.m4a
 
       - name: Recorder (picture + sound in sync, sound starting late, no sound, a still screen)
-        run: ./build/airglass_test.exe record build/testmedia/landscape.mp4 "$env:RUNNER_TEMP"
+        run: ./build/airmirror_test.exe record build/testmedia/landscape.mp4 "$env:RUNNER_TEMP"
 
       - name: Loopback end-to-end (mirroring + lossless music)
         # Hosted runners have no GPU; the receiver uses the basic render driver and stays hidden.
         timeout-minutes: 6
         run: |
-          $env:AIRGLASS_DEBUG_SNAPSHOT = "$env:RUNNER_TEMP/snaps"
-          $env:AIRGLASS_DEBUG_SNAPSHOT_TIMES = '1.0,7.0'
-          $app = Start-Process build/AirGlass.exe -ArgumentList '--loopback','--debug' -PassThru
+          $env:AIRMIRROR_DEBUG_SNAPSHOT = "$env:RUNNER_TEMP/snaps"
+          $env:AIRMIRROR_DEBUG_SNAPSHOT_TIMES = '1.0,7.0'
+          $app = Start-Process build/AirMirror.exe -ArgumentList '--loopback','--debug' -PassThru
           Start-Sleep 3
           $ok = $true
-          ./build/airglass_test.exe stream build/testmedia/portrait.mp4 build/testmedia/landscape.mp4 --port 7010
+          ./build/airmirror_test.exe stream build/testmedia/portrait.mp4 build/testmedia/landscape.mp4 --port 7010
           if ($LASTEXITCODE -ne 0) { $ok = $false }
-          ./build/airglass_test.exe music build/testmedia/music_alac.m4a --port 7010
+          ./build/airmirror_test.exe music build/testmedia/music_alac.m4a --port 7010
           if ($LASTEXITCODE -ne 0) { $ok = $false }
           Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
-          Get-Content "$env:LOCALAPPDATA/AirGlass/airglass-loopback.log" -Tail 60
+          Get-Content "$env:LOCALAPPDATA/AirMirror/airmirror-loopback.log" -Tail 60
           if (-not $ok) { exit 1 }
 
       - name: Loopback PIN pairing (code required, wrong code, paired device comes back)
         timeout-minutes: 3
         run: |
           Start-Sleep 2  # the previous receiver has let go of its port and instance lock
-          Copy-Item "$env:LOCALAPPDATA/AirGlass/airglass-loopback.log" "$env:LOCALAPPDATA/AirGlass/airglass-loopback-e2e.log" -ErrorAction SilentlyContinue
-          $env:AIRGLASS_TEST_PIN = '4821'
-          $app = Start-Process build/AirGlass.exe -ArgumentList '--loopback','--debug' -PassThru
+          Copy-Item "$env:LOCALAPPDATA/AirMirror/airmirror-loopback.log" "$env:LOCALAPPDATA/AirMirror/airmirror-loopback-e2e.log" -ErrorAction SilentlyContinue
+          $env:AIRMIRROR_TEST_PIN = '4821'
+          $app = Start-Process build/AirMirror.exe -ArgumentList '--loopback','--debug' -PassThru
           Start-Sleep 3
-          ./build/airglass_test.exe pin 4821 --port 7010
+          ./build/airmirror_test.exe pin 4821 --port 7010
           $rc = $LASTEXITCODE
           Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
-          Get-Content "$env:LOCALAPPDATA/AirGlass/airglass-loopback.log" | Select-String 'pin|pair|470|403' | Select-Object -Last 40
+          Get-Content "$env:LOCALAPPDATA/AirMirror/airmirror-loopback.log" | Select-String 'pin|pair|470|403' | Select-Object -Last 40
           if ($rc -ne 0) { exit 1 }
 
-      - name: Loopback two devices at once (Pro), and a third takes over the oldest
+      - name: Loopback two devices at once, and a third takes over the oldest
         timeout-minutes: 4
         run: |
           Start-Sleep 2
-          Copy-Item "$env:LOCALAPPDATA/AirGlass/airglass-loopback.log" "$env:LOCALAPPDATA/AirGlass/airglass-loopback-pin.log" -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/AirMirror/airmirror-loopback.log" "$env:LOCALAPPDATA/AirMirror/airmirror-loopback-pin.log" -ErrorAction SilentlyContinue
           ./tools/two_devices.ps1 -Snaps "$env:RUNNER_TEMP/snaps-two"
-
-      - name: Loopback free edition (a second device takes over)
-        timeout-minutes: 3
-        run: |
-          Start-Sleep 2
-          ./tools/two_devices.ps1 -Free -Snaps "$env:RUNNER_TEMP/snaps-free"
 
       - name: Collect logs
         if: always()
         run: |
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/logs" | Out-Null
-          Copy-Item "$env:LOCALAPPDATA/AirGlass/*.log" "$env:RUNNER_TEMP/logs" -ErrorAction SilentlyContinue
+          Copy-Item "$env:LOCALAPPDATA/AirMirror/*.log" "$env:RUNNER_TEMP/logs" -ErrorAction SilentlyContinue
 
       - name: Upload logs and snapshots
         if: always()
@@ -134,15 +122,14 @@ jobs:
             ${{ runner.temp }}/logs
             ${{ runner.temp }}/snaps
             ${{ runner.temp }}/snaps-two
-            ${{ runner.temp }}/snaps-free
           if-no-files-found: ignore
 
       - name: Upload build
         uses: actions/upload-artifact@v7
         with:
-          name: AirGlass-${{ github.sha }}
+          name: AirMirror-${{ github.sha }}
           path: |
-            build/AirGlass.exe
+            build/AirMirror.exe
             build/avcodec-*.dll
             build/avutil-*.dll
             build/avformat-*.dll
@@ -189,12 +176,12 @@ jobs:
 
       - name: Installed app has every DLL it imports
         run: |
-          # Install silently to a temp folder, then check each non-Windows DLL that AirGlass.exe imports is there.
+          # Install silently to a temp folder, then check each non-Windows DLL that AirMirror.exe imports is there.
           $setup = (Get-ChildItem dist -Filter '*.exe' | Select-Object -First 1).FullName
           $dir = Join-Path $env:RUNNER_TEMP 'installed'
           Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dir",'/CURRENTUSER' -Wait
           $objdump = (Get-ChildItem .toolchain -Recurse -Filter 'llvm-objdump.exe' | Select-Object -First 1).FullName
-          $imports = & $objdump -p "$dir/AirGlass.exe" | Select-String 'DLL Name: (.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+          $imports = & $objdump -p "$dir/AirMirror.exe" | Select-String 'DLL Name: (.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
           $missing = $imports | Where-Object { $_ -cmatch '^(avcodec|avformat|avutil|avdevice|avfilter|swresample|swscale)-' -and -not (Test-Path (Join-Path $dir $_)) }
           "imports: $($imports -join ', ')"
           if ($missing) { Write-Error "installer is missing: $($missing -join ', ')"; exit 1 }
@@ -202,5 +189,5 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: AirGlass-Setup-ci
+          name: AirMirror-Setup-ci
           path: dist/*.exe

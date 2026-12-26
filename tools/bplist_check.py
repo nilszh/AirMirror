@@ -1,4 +1,4 @@
-"""Cross-check AirGlass's bplist codec against Python's plistlib (independent implementation)."""
+"""Cross-check AirMirror's bplist codec against Python's plistlib (independent implementation)."""
 import plistlib
 import subprocess
 import sys

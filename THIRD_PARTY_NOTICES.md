@@ -1,6 +1,13 @@
 # Third-party notices
 
-AirGlass includes the following components.
+AirMirror includes the following components.
+
+## AirGlass 1.0.6 (jdkuk)
+
+* Source: https://github.com/jdkuk/AirGlass (commit 43845ad)
+* License: GNU General Public License v3.0 (`LICENSE`)
+* AirMirror is a modified version of AirGlass. The changes since 26-12-2026 are listed in `CHANGELOG.md`.
+  Statements below about AirGlass's own code apply to that code as used here.
 
 ## playfair (FairPlay SAP handshake), via UxPlay / RPiPlay
 
@@ -26,5 +33,5 @@ AirGlass includes the following components.
   https://github.com/BtbN/FFmpeg-Builds
 * AirGlass links to FFmpeg dynamically. You may replace the DLLs with your own compatible build.
 
-AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc. AirGlass is not affiliated with or
+AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc. AirMirror is not affiliated with or
 endorsed by Apple.

@@ -1,9 +1,18 @@
 # Changelog
 
-All notable changes to AirGlass are documented here. The format is based on
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and AirGlass uses [Semantic Versioning](https://semver.org).
+## AirMirror 1.0.0 - 26-12-2026
 
-## [Unreleased]
+First version, based on AirGlass 1.0.6 (commit 43845ad).
+
+- Every feature is always available: license keys, the trial, the purchase dialog and the Lemon Squeezy calls are gone.
+- Own identity: program name, icon colours, install folder, settings, autostart entry, firewall rule, control pipe
+  (`AirMirror.Control`) and installer id, so it runs next to an installed AirGlass.
+- Screenshots and recordings are named `AirMirror DD-MM-YYYY HH.MM.SS`.
+- `deploy.ps1` also installs `avformat`, which the app needs to start.
+- Building no longer needs the Windows SDK.
+- The AirGlass website, marketing images and store workflow are not included.
+
+# AirGlass changelog (upstream history)
 
 ## [1.0.6] - 2026-11-16
 

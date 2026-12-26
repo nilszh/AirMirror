@@ -1,4 +1,4 @@
-// In-memory dialog template (no .rc dialog resource needed), shared by the Pro and welcome dialogs.
+// In-memory dialog template (no .rc dialog resource needed), shared by the dialogs.
 #pragma once
 
 #include "common.h"

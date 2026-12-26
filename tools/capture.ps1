@@ -1,4 +1,4 @@
-# Captures the AirGlass window region (with a small margin) at the given delays (seconds, from now).
+# Captures the AirMirror window region (with a small margin) at the given delays (seconds, from now).
 param([string]$OutPrefix, [double[]]$At = @(0), [int]$Pad = 24)
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
@@ -17,7 +17,7 @@ $i = 0
 foreach ($t in $At) {
   $wait = $t - ((Get-Date) - $start).TotalSeconds
   if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]($wait * 1000)) }
-  $h = [AgWin]::FindWindow("AirGlassWindow", $null)
+  $h = [AgWin]::FindWindow("AirMirrorWindow", $null)
   if ($h -eq [IntPtr]::Zero -or -not [AgWin]::IsWindowVisible($h)) { "t=$t : window not visible"; $i++; continue }
   $r = New-Object AgWin+RECT
   [AgWin]::GetWindowRect($h, [ref]$r) | Out-Null

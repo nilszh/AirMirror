@@ -30,11 +30,11 @@ void PinCard::Show(const std::wstring& code, const std::wstring& receiver, HMONI
             wc.lpfnWndProc = Proc;
             wc.hInstance = inst;
             wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-            wc.lpszClassName = L"AirGlassPinCard";
+            wc.lpszClassName = L"AirMirrorPinCard";
             RegisterClassExW(&wc);
             registered = true;
         }
-        hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"AirGlassPinCard",
+        hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"AirMirrorPinCard",
                                 L"AirPlay code", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, this);
         if (!hwnd_) {
             LOGE("pin: card window failed (error %lu)", GetLastError());

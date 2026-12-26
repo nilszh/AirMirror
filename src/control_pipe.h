@@ -1,8 +1,8 @@
-// Local control channel for TV Mode: named pipe \\.\pipe\AirGlass.Control, one JSON object per
+// Local control channel for TV Mode: named pipe \\.\pipe\AirMirror.Control, one JSON object per
 // line in both directions (protocol: tv-remote/docs/airplay-integration.md).
-//   AirGlass -> client: {"event":"state"|"started"|"size"|"layoutChanged"|"stopped"|"userClosed"|
+//   AirMirror -> client: {"event":"state"|"started"|"size"|"layoutChanged"|"stopped"|"userClosed"|
 //                        "nowplaying"|"mediaResult", ...}
-//   client -> AirGlass: {"cmd":"defaults"|"layout"|"highlight"|"press"|"stop"|"state"|"media", ...}
+//   client -> AirMirror: {"cmd":"defaults"|"layout"|"highlight"|"press"|"stop"|"state"|"media", ...}
 #pragma once
 
 #include <map>

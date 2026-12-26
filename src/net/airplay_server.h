@@ -86,7 +86,7 @@ public:
     // Remote control of the music sender: playpause, play, pause, next, prev, volume (0..1).
     // Blocks for up to ~2 s. Returns "" on success or "no-session" / "no-remote" / "failed".
     std::string MediaCommand(const std::string& action, double value);
-    // The same for a mirroring sender, through its own DACP remote (Pro media keys): playpause, next, prev, volumeup,
+    // The same for a mirroring sender, through its own DACP remote (media keys): playpause, next, prev, volumeup,
     // volumedown. MirrorHasRemote: the sender's remote-control service was found.
     std::string MirrorMediaCommand(uint64_t sid, const std::string& action);
     bool MirrorHasRemote(uint64_t sid);

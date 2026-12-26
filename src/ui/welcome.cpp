@@ -54,16 +54,16 @@ void ShowWelcome(HWND owner, HICON icon, const std::wstring& receiverName, bool*
     std::wstring connect = L"This PC now appears as “" + receiverName +
                            L"”. On your iPhone, iPad or Mac, open Control Centre, tap Screen Mirroring and choose it. "
                            L"Music can be sent to it with the AirPlay button too.";
-    std::wstring tray = L"AirGlass keeps running quietly in the system tray, next to the clock. Right-click its icon "
+    std::wstring tray = L"AirMirror keeps running quietly in the system tray, next to the clock. Right-click its icon "
                         L"there for options, or to quit.";
     Template t;
-    t.Dialog(L"Welcome to AirGlass", 260, 138, 7);
+    t.Dialog(L"Welcome to AirMirror", 260, 138, 7);
     t.Item(kStatic, L"", kIdIcon, 10, 10, 32, 32, SS_ICON | SS_REALSIZEIMAGE);
-    t.Item(kStatic, L"AirGlass is running", kIdTitle, 50, 12, 200, 14, SS_LEFT);
+    t.Item(kStatic, L"AirMirror is running", kIdTitle, 50, 12, 200, 14, SS_LEFT);
     t.Item(kStatic, L"Your PC is ready to receive AirPlay.", -1, 50, 28, 200, 10, SS_LEFT);
     t.Item(kStatic, connect.c_str(), -1, 10, 48, 240, 28, SS_LEFT);
     t.Item(kStatic, tray.c_str(), -1, 10, 80, 240, 20, SS_LEFT);
-    t.Item(kButton, L"Start AirGlass with Windows", kIdAutostart, 10, 115, 150, 12, BS_AUTOCHECKBOX | WS_TABSTOP);
+    t.Item(kButton, L"Start AirMirror with Windows", kIdAutostart, 10, 115, 150, 12, BS_AUTOCHECKBOX | WS_TABSTOP);
     t.Item(kButton, L"Got it", IDOK, 200, 113, 50, 15, BS_DEFPUSHBUTTON | WS_TABSTOP);
     WelcomeState st;
     st.icon = icon;

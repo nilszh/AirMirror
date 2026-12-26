@@ -29,8 +29,8 @@ INT_PTR CALLBACK AllowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         SetWindowLongPtrW(h, DWLP_USER, l);
         st = reinterpret_cast<AllowState*>(l);
         SendMessageW(h, WM_SETICON, ICON_BIG, LPARAM(st->icon));
-        std::wstring q = st->device.empty() ? std::wstring(L"Allow a device with no name to use AirGlass?")
-                                            : L"Allow “" + st->device + L"” to use AirGlass?";
+        std::wstring q = st->device.empty() ? std::wstring(L"Allow a device with no name to use AirMirror?")
+                                            : L"Allow “" + st->device + L"” to use AirMirror?";
         SetDlgItemTextW(h, kIdQuestion, q.c_str());
         ShowCountdown(h, st);
         SetTimer(h, kTimerPoll, 250, nullptr);
@@ -71,7 +71,7 @@ INT_PTR CALLBACK AllowProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 AllowAnswer ShowAllowDialog(HWND owner, HICON icon, const std::wstring& device, double deadline,
                             const std::function<bool()>& settled) {
     Template t;
-    t.Dialog(L"AirGlass", 250, 92, 6);
+    t.Dialog(L"AirMirror", 250, 92, 6);
     t.Item(kStatic, L"", kIdQuestion, 10, 10, 230, 20, SS_LEFT);
     t.Item(kStatic, L"It wants to mirror its screen or play audio on this PC. “Always allow” and “Block” are "
                     L"remembered.",

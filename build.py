@@ -1,11 +1,9 @@
-"""AirGlass build: shaders (fxc) + C/C++ (llvm-mingw clang), parallel and incremental.
+"""AirMirror build: shaders (d3dcompiler_47.dll, part of Windows) + C/C++ (llvm-mingw clang), parallel and incremental.
 
-usage: python build.py [--clean] [--debug] [--pro]
-
---pro builds a personal copy with AirGlass Pro always unlocked (no license key needed).
-Releases are built without it.
+usage: python build.py [--clean] [--debug]
 """
 import concurrent.futures as cf
+import ctypes
 import glob
 import os
 import shutil
@@ -26,20 +24,35 @@ TC = find_one(os.path.join(".toolchain", "llvm-mingw-*", "bin"), "run tools\\fet
 FFMPEG = find_one(os.path.join("third_party", "ffmpeg-*"), "run tools\\fetch-deps.ps1")
 
 
-def find_fxc():
-    """Newest fxc.exe from any installed Windows 10/11 SDK."""
-    pattern = os.path.join(os.environ["ProgramFiles(x86)"], "Windows Kits", "10", "bin", "10.*", "x64", "fxc.exe")
-    found = glob.glob(pattern)
-    if not found:
-        sys.exit("fxc.exe not found: install the Windows 10/11 SDK")
-    return max(found, key=lambda p: tuple(int(x) for x in p.split(os.sep)[-3].split(".")))
+def compile_shader(src, entry, profile):
+    """HLSL file -> (bytecode or None, compiler messages)."""
+    d3d = ctypes.WinDLL("d3dcompiler_47.dll")
+
+    def take(blob):  # ID3DBlob: slot 2 Release, 3 GetBufferPointer, 4 GetBufferSize
+        if not blob:
+            return b""
+        vtbl = ctypes.cast(blob, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        ptr = ctypes.WINFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)(vtbl[3])(blob)
+        size = ctypes.WINFUNCTYPE(ctypes.c_size_t, ctypes.c_void_p)(vtbl[4])(blob)
+        data = ctypes.string_at(ptr, size)
+        ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])(blob)
+        return data
+
+    with open(src, "rb") as f:
+        text = f.read()
+    code, errors = ctypes.c_void_p(), ctypes.c_void_p()
+    hr = d3d.D3DCompile(text, ctypes.c_size_t(len(text)), src.encode("mbcs"), None,
+                        ctypes.c_void_p(1),  # D3D_COMPILE_STANDARD_FILE_INCLUDE
+                        entry.encode(), profile.encode(),
+                        1 << 15, 0,  # D3DCOMPILE_OPTIMIZATION_LEVEL3 (fxc /O3)
+                        ctypes.byref(code), ctypes.byref(errors))
+    bytecode = take(code)
+    return (bytecode if hr >= 0 else None), take(errors).decode(errors="replace").strip("\0\r\n ")
 
 
-FXC = find_fxc()
 OUT = os.path.join(ROOT, "build")
 DEBUG = "--debug" in sys.argv
-PRO = "--pro" in sys.argv
-OBJ = os.path.join(OUT, "obj-pro" if PRO else "obj")
+OBJ = os.path.join(OUT, "obj")
 SHADERS = os.path.join(OUT, "shaders")
 
 CXXFLAGS = [
@@ -52,16 +65,16 @@ CXXFLAGS = [
     "-I" + os.path.join(ROOT, "third_party", "playfair"),
     "-I" + os.path.join(FFMPEG, "include"),
     "-I" + SHADERS,
-] + (["-DAIRGLASS_ALWAYS_PRO"] if PRO else [])
+]
 CFLAGS = ["-std=gnu11", "-O2", "-w"]
 
 LIBS = [
     os.path.join(FFMPEG, "lib", "libavcodec.dll.a"),
     os.path.join(FFMPEG, "lib", "libavutil.dll.a"),
-    os.path.join(FFMPEG, "lib", "libavformat.dll.a"),  # Pro: MP4 recording
+    os.path.join(FFMPEG, "lib", "libavformat.dll.a"),  # MP4 recording
     "-ld3d11", "-ldxgi", "-ldcomp", "-ld2d1", "-ldwrite", "-ldwmapi", "-lshcore",
     "-lws2_32", "-lmswsock", "-liphlpapi", "-lbcrypt", "-ladvapi32", "-lole32", "-loleaut32",
-    "-luuid", "-lwindowscodecs", "-lshell32", "-luser32", "-lgdi32", "-lavrt", "-lwinmm", "-lwinhttp",
+    "-luuid", "-lwindowscodecs", "-lshell32", "-luser32", "-lgdi32", "-lavrt", "-lwinmm",
 ]
 
 SHADER_JOBS = [
@@ -73,7 +86,7 @@ SHADER_JOBS = [
 THIRD_PARTY_C = sorted(glob.glob(os.path.join(ROOT, "third_party", "ed25519", "*.c")) +
                        glob.glob(os.path.join(ROOT, "third_party", "playfair", "*.c")))
 APP_CPP = sorted(p for p in glob.glob(os.path.join(ROOT, "src", "**", "*.cpp"), recursive=True))
-TEST_CPP = [os.path.join(ROOT, "tools", "airglass_test.cpp")]
+TEST_CPP = [os.path.join(ROOT, "tools", "airmirror_test.cpp")]
 # Sources shared with the test tool (everything except the UI / app shell).
 SHARED_FOR_TEST = [p for p in APP_CPP if os.sep + "ui" + os.sep not in p and not p.endswith("main.cpp")]
 
@@ -102,14 +115,15 @@ def build_shaders():
         outp = os.path.join(SHADERS, out)
         if os.path.exists(outp) and os.path.getmtime(outp) >= os.path.getmtime(srcp):
             continue
-        rc, text = run([FXC, "/nologo", "/O3", "/T", profile, "/E", entry, "/Vn", var, "/Fh", outp, srcp])
-        lines = [l for l in text.splitlines() if "compilation header save succeeded" not in l]
-        if lines:
-            print("\n".join(lines))
-        if rc != 0:
+        bytecode, text = compile_shader(srcp, entry, profile)
+        if text:
+            print(text)
+        if bytecode is None:
             ok = False
-        else:
-            print(f"  shader {entry}")
+            continue
+        with open(outp, "w") as f:
+            f.write(f"const BYTE {var}[] = {{{','.join(map(str, bytecode))}}};\n")
+        print(f"  shader {entry}")
     return ok
 
 
@@ -163,9 +177,9 @@ def main():
         return 1
 
     # Resources: icon, version info, DPI-aware manifest.
-    rc = os.path.join(ROOT, "assets", "AirGlass.rc")
-    res_obj = os.path.join(OBJ, "AirGlass_res.o")
-    deps = [rc, os.path.join(ROOT, "assets", "AirGlass.ico"), os.path.join(ROOT, "assets", "AirGlass.manifest")]
+    rc = os.path.join(ROOT, "assets", "AirMirror.rc")
+    res_obj = os.path.join(OBJ, "AirMirror_res.o")
+    deps = [rc, os.path.join(ROOT, "assets", "AirMirror.ico"), os.path.join(ROOT, "assets", "AirMirror.manifest")]
     if not os.path.exists(res_obj) or max(os.path.getmtime(d) for d in deps) > os.path.getmtime(res_obj):
         code, text = run([os.path.join(TC, "x86_64-w64-mingw32-windres.exe"), "-I", os.path.join(ROOT, "assets"),
                           "-i", rc, "-o", res_obj, "--output-format=coff"])
@@ -174,31 +188,31 @@ def main():
         if code != 0:
             print("RESOURCE COMPILE FAILED")
             return 1
-        print("  compiled assets/AirGlass.rc")
+        print("  compiled assets/AirMirror.rc")
 
     clangxx = os.path.join(TC, "clang++.exe")
     common_objs = [obj_path(s) for s in THIRD_PARTY_C]
     app_objs = common_objs + [obj_path(s) for s in APP_CPP] + [res_obj]
-    rc, text = run([clangxx, "-O2", "-static", "-mwindows", "-municode", "-o", os.path.join(OUT, "AirGlass.exe")] +
+    rc, text = run([clangxx, "-O2", "-static", "-mwindows", "-municode", "-o", os.path.join(OUT, "AirMirror.exe")] +
                    app_objs + LIBS)
     if text:
         print(text)
     if rc != 0:
-        print("LINK FAILED (AirGlass.exe)")
+        print("LINK FAILED (AirMirror.exe)")
         return 1
-    print("  linked build/AirGlass.exe" + (" (Pro always unlocked)" if PRO else ""))
+    print("  linked build/AirMirror.exe")
 
     if os.path.exists(TEST_CPP[0]):
         test_objs = common_objs + [obj_path(s) for s in SHARED_FOR_TEST] + [obj_path(TEST_CPP[0])]
         ff_extra = [os.path.join(FFMPEG, "lib", "libavformat.dll.a")]
-        rc, text = run([clangxx, "-O2", "-static", "-o", os.path.join(OUT, "airglass_test.exe")] + test_objs +
+        rc, text = run([clangxx, "-O2", "-static", "-o", os.path.join(OUT, "airmirror_test.exe")] + test_objs +
                        ff_extra + LIBS)
         if text:
             print(text)
         if rc != 0:
-            print("LINK FAILED (airglass_test.exe)")
+            print("LINK FAILED (airmirror_test.exe)")
             return 1
-        print("  linked build/airglass_test.exe")
+        print("  linked build/airmirror_test.exe")
 
     for dll in glob.glob(os.path.join(FFMPEG, "bin", "*.dll")):
         base = os.path.basename(dll)

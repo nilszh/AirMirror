@@ -1,4 +1,4 @@
-// AirGlass compositor: one full-window pass drawing the Liquid Glass slab, the video,
+// AirMirror compositor: one full-window pass drawing the Liquid Glass slab, the video,
 // the refractive bezel, the floating controls capsule and the connecting placeholder.
 // Output is premultiplied alpha for a DirectComposition swap chain.
 

@@ -1,4 +1,4 @@
-// Shared includes and small helpers used across AirGlass.
+// Shared includes and small helpers used across AirMirror.
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -131,5 +131,5 @@ private:
     HANDLE h_ = nullptr;
 };
 
-// %LOCALAPPDATA%\AirGlass (created on demand).
+// %LOCALAPPDATA%\AirMirror (created on demand).
 std::wstring AppDataDir();

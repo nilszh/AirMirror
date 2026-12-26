@@ -124,10 +124,10 @@ std::wstring AppDataDir() {
     PWSTR base = nullptr;
     std::wstring dir;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base))) {
-        dir = std::wstring(base) + L"\\AirGlass";
+        dir = std::wstring(base) + L"\\AirMirror";
         CoTaskMemFree(base);
     } else {
-        dir = L".\\AirGlass";
+        dir = L".\\AirMirror";
     }
     CreateDirectoryW(dir.c_str(), nullptr);
     return dir;

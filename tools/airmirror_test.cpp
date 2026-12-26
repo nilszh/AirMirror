@@ -1,20 +1,18 @@
-// airglass_test: verification tool for AirGlass.
-//   airglass_test bplist <dir>              bplist round-trip + cross-check files with Python plistlib
-//   airglass_test mdns                      browse _airplay._tcp / _raop._tcp and print records
-//   airglass_test stream <a.mp4> [b.mp4] [--host H] [--port P] [--seconds S] [--audible] [--name N]
+// airmirror_test: verification tool for AirMirror.
+//   airmirror_test bplist <dir>              bplist round-trip + cross-check files with Python plistlib
+//   airmirror_test mdns                      browse _airplay._tcp / _raop._tcp and print records
+//   airmirror_test stream <a.mp4> [b.mp4] [--host H] [--port P] [--seconds S] [--audible] [--name N]
 //                                           act as an AirPlay sender (full handshake, mirror + audio); several
 //                                           at once, each with its own --name, test two devices mirroring
 //                                           (exit code 3 when the receiver ends the session: taken over)
-//   airglass_test music <alac.m4a> [--art a.jpg] [--pause-at S] [--pause-for S] [--linger S] [--port P]
+//   airmirror_test music <alac.m4a> [--art a.jpg] [--pause-at S] [--pause-for S] [--linger S] [--port P]
 //                                           audio-only sender (Music app): ALAC + metadata + DACP remote
-//   airglass_test resampler                 resampler quality vs. the old linear interpolation
-//   airglass_test srp                       SRP-6a for PIN pairing: RFC 5054 vectors and the AirPlay variant
-//   airglass_test pin <code> [--port P]     PIN pairing end to end (receiver started with AIRGLASS_TEST_PIN=<code>)
-//   airglass_test record <h264.mp4> <dir>   Pro recorder: picture + sound in sync, sound starting late (also after
+//   airmirror_test resampler                 resampler quality vs. the old linear interpolation
+//   airmirror_test srp                       SRP-6a for PIN pairing: RFC 5054 vectors and the AirPlay variant
+//   airmirror_test pin <code> [--port P]     PIN pairing end to end (receiver started with AIRMIRROR_TEST_PIN=<code>)
+//   airmirror_test record <h264.mp4> <dir>   recorder: picture + sound in sync, sound starting late (also after
 //                                           the click), no sound (a silent track), a still screen
-//   airglass_test resolve <instance> <type> one-shot mDNS SRV lookup
-//   airglass_test license activate|validate <key> <pc name|instance id>
-//                                           Lemon Squeezy license round trip (AirGlass Pro)
+//   airmirror_test resolve <instance> <type> one-shot mDNS SRV lookup
 #include "common.h"
 
 #include <cstdio>
@@ -23,7 +21,6 @@
 #include "crypto/crypto.h"
 #include "crypto/fairplay.h"
 #include "crypto/srp.h"
-#include "license.h"
 #include "media/recorder.h"
 #include "media/resampler.h"
 #include "net/bplist.h"
@@ -553,7 +550,7 @@ static int CmdStream(int argc, char** argv) {
     uint16_t port = 7000;
     double seconds = 0;
     bool audible = false;
-    std::string name = "AirGlass Test iPhone";
+    std::string name = "AirMirror Test iPhone";
     for (int i = 2; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--host" && i + 1 < argc) host = argv[++i];
@@ -566,7 +563,7 @@ static int CmdStream(int argc, char** argv) {
     if (files.empty()) return Fail("no input files");
 
     SenderSession ss;
-    if (name != "AirGlass Test iPhone") {  // another device: its own id, derived from the name
+    if (name != "AirMirror Test iPhone") {  // another device: its own id, derived from the name
         uint8_t h[64];
         crypto::Sha512 sh;
         sh.Update(name.data(), name.size());
@@ -822,7 +819,7 @@ struct FakeDacp {
                 commands.push_back(path + (tokenOk ? "" : " (wrong Active-Remote)"));
             }
             printf("[dacp] received %s%s\n", path.c_str(), tokenOk ? "" : "  <-- wrong Active-Remote");
-            const char* resp = "HTTP/1.1 204 No Content\r\nDAAP-Server: AirGlassTest/1\r\nContent-Length: 0\r\n\r\n";
+            const char* resp = "HTTP/1.1 204 No Content\r\nDAAP-Server: AirMirrorTest/1\r\nContent-Length: 0\r\n\r\n";
             send(c, resp, int(strlen(resp)), 0);
             closesocket(c);
         }
@@ -923,12 +920,12 @@ static int CmdMusic(int argc, char** argv) {
 
     FakeDacp dacp;
     if (!dacp.Start(dacpPort)) return Fail("dacp listen");
-    printf("[dacp] fake remote-control server on port %u (receiver needs AIRGLASS_DEBUG_DACP_PORT=%u)\n", dacp.port,
+    printf("[dacp] fake remote-control server on port %u (receiver needs AIRMIRROR_DEBUG_DACP_PORT=%u)\n", dacp.port,
            dacp.port);
 
     SenderSession ss;
     ss.rtsp.always = std::string("DACP-ID: ") + kDacpId + "\r\nActive-Remote: " + kActiveRemote + "\r\n";
-    if (!ss.Open(host, port, false, "AirGlass Test iPhone")) return 1;
+    if (!ss.Open(host, port, false, "AirMirror Test iPhone")) return 1;
     Rtsp& rtsp = ss.rtsp;
     std::vector<uint8_t> resp;
 
@@ -971,7 +968,7 @@ static int CmdMusic(int argc, char** argv) {
     setParam("text/parameters", text(audible ? "volume: -15.000000\r\n" : "volume: -144.000000\r\n"));
     {
         std::vector<uint8_t> items;
-        std::string title = "Lossless Check", artist = "AirGlass", album = "Test Tones";
+        std::string title = "Lossless Check", artist = "AirMirror", album = "Test Tones";
         PutDmap(items, "minm", title.data(), title.size());
         PutDmap(items, "asar", artist.data(), artist.size());
         PutDmap(items, "asal", album.data(), album.size());
@@ -1108,7 +1105,7 @@ static int CmdMusic(int argc, char** argv) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// PIN pairing end to end, against a receiver started with AIRGLASS_TEST_PIN=<code> (--loopback): the code is
+// PIN pairing end to end, against a receiver started with AIRMIRROR_TEST_PIN=<code> (--loopback): the code is
 // advertised, unpaired and unauthenticated senders are refused, a wrong code fails, the right one pairs (SRP-6a,
 // both proofs, the sealed Ed25519 keys), and the paired key comes back without a code; wrong codes lock it out.
 
@@ -1436,7 +1433,7 @@ static int CmdResampler() {
     return 0;
 }
 
-// One-shot mDNS SRV lookup (the code AirGlass uses to find a sender's DACP remote).
+// One-shot mDNS SRV lookup (the code AirMirror uses to find a sender's DACP remote).
 // ---------------------------------------------------------------------------------------------
 // Recorder: feeds an H.264 file in real time as the mirror thread would (Annex-B, SPS/PPS on keyframes) and a
 // 440 Hz tone as the audio thread would (480-frame blocks, starting late), then reads the MP4 back.
@@ -1660,20 +1657,12 @@ static int CmdResolve(std::string instance, const std::string& type) {
     return ok ? 0 : 1;
 }
 
-// Lemon Squeezy license round trip (the same calls the Pro dialog and start-up check make).
-static int CmdLicense(const std::string& action, const std::string& key, const std::string& arg) {
-    license::Result r = action == "validate" ? license::Validate(key, arg) : license::Activate(key, arg);
-    printf("%s: reached=%d valid=%d instance=%s error=%s\n", action.c_str(), r.ok, r.valid, r.instanceId.c_str(),
-           r.error.c_str());
-    return r.ok ? 0 : 1;
-}
-
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     net::Startup();
     if (!crypto::SelfTest()) return Fail("crypto self-test");
     if (argc < 2) {
-        printf("usage: airglass_test bplist <dir> | mdns | stream <a.mp4> [b.mp4] [--host H] [--port P] [--seconds S]\n");
+        printf("usage: airmirror_test bplist <dir> | mdns | stream <a.mp4> [b.mp4] [--host H] [--port P] [--seconds S]\n");
         return 2;
     }
     std::string cmd = argv[1];
@@ -1686,6 +1675,5 @@ int main(int argc, char** argv) {
     if (cmd == "pin" && argc >= 3) return CmdPin(argc, argv);
     if (cmd == "record" && argc >= 4) return CmdRecord(argv[2], argv[3]);
     if (cmd == "resolve" && argc >= 4) return CmdResolve(argv[2], argv[3]);
-    if (cmd == "license" && argc >= 5) return CmdLicense(argv[2], argv[3], argv[4]);  // activate|validate KEY NAME|ID
     return Fail("unknown command");
 }

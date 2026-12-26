@@ -44,7 +44,7 @@ bool AudioStream::Start(const sockaddr_storage& peer, uint16_t peerControlPort, 
     playing_ = false;
     packets_ = lost_ = badFrames_ = notAudio_ = 0;
     wchar_t dumpPath[512];
-    if (music && GetEnvironmentVariableW(L"AIRGLASS_DEBUG_AUDIODUMP", dumpPath, 512)) {
+    if (music && GetEnvironmentVariableW(L"AIRMIRROR_DEBUG_AUDIODUMP", dumpPath, 512)) {
         dump_ = _wfopen(dumpPath, L"wb");
         LOGI("debug: dumping decoded audio to %s", WideToUtf8(dumpPath).c_str());
     }

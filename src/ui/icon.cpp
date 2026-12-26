@@ -69,9 +69,9 @@ std::vector<uint32_t> RenderIconPixels(int size) {
                     float dTile = SdSquircle(qx, qy, 0.92f, 0.92f, 0.62f);
                     if (dTile >= 0) continue;
                     float t = Clamp01((qx + qy) * 0.25f + 0.5f);
-                    float cr = 0.26f + (0.60f - 0.26f) * t;
-                    float cg = 0.52f + (0.32f - 0.52f) * t;
-                    float cb = 1.00f;
+                    float cr = 0.05f + (0.10f - 0.05f) * t;
+                    float cg = 0.78f + (0.42f - 0.78f) * t;
+                    float cb = 0.62f + (0.95f - 0.62f) * t;
                     float hl = Clamp01((0.1f - qy) / 1.0f) * 0.20f;
                     float rim = std::exp(dTile / 0.07f) * 0.35f;
                     cr += hl + rim;

@@ -1,7 +1,7 @@
 # Downloads the build dependencies that are not kept in git:
 #   .toolchain\llvm-mingw-<ver>-ucrt-x86_64   (clang/lld for Windows, mstorsjo/llvm-mingw)
 #   third_party\ffmpeg-n8.1-...-lgpl-shared-8.1 (FFmpeg LGPL shared build, BtbN/FFmpeg-Builds)
-# The Windows 10/11 SDK (for fxc.exe) and Python 3 must already be installed.
+# Python 3 must already be installed.
 #   powershell -ExecutionPolicy Bypass -File tools\fetch-deps.ps1
 param(
     [string]$LlvmMingw = '20260922',

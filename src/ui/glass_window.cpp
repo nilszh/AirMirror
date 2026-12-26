@@ -378,14 +378,14 @@ bool GlassWindow::Create(HINSTANCE inst, HICON bigIcon, HICON smallIcon, const O
     pinned_ = opt.pinned;
     obs_ = opt.obs;
     char env[64];
-    if (GetEnvironmentVariableA("AIRGLASS_DEBUG_CONTROLS", env, sizeof(env))) debugHover_ = atoi(env);
-    if (GetEnvironmentVariableA("AIRGLASS_DEBUG_FULLSCREEN", env, sizeof(env)))
+    if (GetEnvironmentVariableA("AIRMIRROR_DEBUG_CONTROLS", env, sizeof(env))) debugHover_ = atoi(env);
+    if (GetEnvironmentVariableA("AIRMIRROR_DEBUG_FULLSCREEN", env, sizeof(env)))
         sscanf(env, "%f,%f", &debugFsIn_, &debugFsOut_);
     wchar_t wenv[512];
-    if (GetEnvironmentVariableW(L"AIRGLASS_DEBUG_SNAPSHOT", wenv, 512)) {
+    if (GetEnvironmentVariableW(L"AIRMIRROR_DEBUG_SNAPSHOT", wenv, 512)) {
         snapDir_ = wenv;
         char times[512] = "";
-        GetEnvironmentVariableA("AIRGLASS_DEBUG_SNAPSHOT_TIMES", times, sizeof(times));
+        GetEnvironmentVariableA("AIRMIRROR_DEBUG_SNAPSHOT_TIMES", times, sizeof(times));
         for (char* tok = strtok(times, ","); tok; tok = strtok(nullptr, ",")) snapTimes_.push_back(float(atof(tok)));
     }
     if (!CreateDevice()) return false;
@@ -398,9 +398,9 @@ bool GlassWindow::Create(HINSTANCE inst, HICON bigIcon, HICON smallIcon, const O
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = bigIcon;
     wc.hIconSm = smallIcon;
-    wc.lpszClassName = L"AirGlassWindow";
+    wc.lpszClassName = L"AirMirrorWindow";
     RegisterClassExW(&wc);
-    hwnd_ = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW, L"AirGlassWindow", L"AirGlass",
+    hwnd_ = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW, L"AirMirrorWindow", L"AirMirror",
                             WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_SYSMENU, 100, 100, 400, 800, nullptr,
                             nullptr, inst, this);
     if (!hwnd_) {
@@ -1226,7 +1226,7 @@ void GlassWindow::RenderLocked() {
         HRESULT hr = swap_->Present(1, 0);
         if (FAILED(hr) && !deviceLost_) {
             deviceLost_ = true;
-            LOGE("gpu: Present failed 0x%08lx (device removed reason 0x%08lx); restart AirGlass to recover", hr,
+            LOGE("gpu: Present failed 0x%08lx (device removed reason 0x%08lx); restart AirMirror to recover", hr,
                  dev_->GetDeviceRemovedReason());
         }
     }
@@ -1280,7 +1280,7 @@ void GlassWindow::SaveSnapshotLocked(int index) {
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(ctx_->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &m))) return;
     int w = int(d.Width), h = int(d.Height);
-    if (GetEnvironmentVariableW(L"AIRGLASS_DEBUG_SNAPSHOT_RAW", nullptr, 0)) {
+    if (GetEnvironmentVariableW(L"AIRMIRROR_DEBUG_SNAPSHOT_RAW", nullptr, 0)) {
         // Also keep the real transparency: premultiplied BGRA, top-down (README/marketing shots).
         wchar_t raw[64];
         swprintf(raw, 64, L"\\snap_%ls%02d_%dx%d.bgra", opt_.index ? L"w2_" : L"", index, w, h);
@@ -1340,7 +1340,7 @@ void GlassWindow::RequestScreenshot(const std::wstring& path) {
     Wake();
 }
 
-// Pro screenshot, taken from the frame just composed (render thread, renderMu_ held): the glass
+// Screenshot, taken from the frame just composed (render thread, renderMu_ held): the glass
 // window with its real transparency as a PNG, and the mirrored picture alone on the clipboard.
 void GlassWindow::SaveScreenshotLocked(const Layout& L) {
     auto* res = new ShotResult;
@@ -1624,11 +1624,6 @@ void GlassWindow::EnterFullscreen(HMONITOR mon) {
 
 void GlassWindow::ExitFullscreen() {
     if (!fullscreen_) return;
-    if (!pro_ && sessionLive_ && !dismissing_) {
-        LOGI("ui: windowed mode needs AirGlass Pro");
-        if (onUpgradeRequested) onUpgradeRequested(kProWindow);
-        return;
-    }
     fullscreen_ = false;
     RectF target = restoreSlab_;
     if (tv_ && !tvFree_) target = TvFloatSlab(tvLayout_, aspect_);
@@ -1657,24 +1652,10 @@ void GlassWindow::SetPinned(bool pinned) {
     if (onOptionsChanged) onOptionsChanged();
 }
 
-void GlassWindow::SetPro(bool pro) {
-    pro_ = pro;
-    ApplyObsMode();  // the free edition never shows Pro-only looks, even if they were chosen during the trial
-    if (!pro) {
-        ResetZoom();
-        SetDrawMode(false);
-        ClearDrawing();
-    }
-}
-
 void GlassWindow::ToggleObsMode() {
-    if (!pro_) {
-        if (onUpgradeRequested) onUpgradeRequested(kProObs);
-        return;
-    }
     obs_ = !obs_;
     opt_.obs = obs_;
-    LOGI("obs: %s", obs_ ? "on - chroma-key green window titled \"AirGlass (OBS)\"" : "off");
+    LOGI("obs: %s", obs_ ? "on - chroma-key green window titled \"AirMirror (OBS)\"" : "off");
     ApplyObsMode();
     if (onOptionsChanged) onOptionsChanged();
 }
@@ -1688,17 +1669,13 @@ void GlassWindow::ApplyObsMode() {
     }
     // A fixed title, so an OBS Window Capture source finds the window again in every session.
     // The second window has its own title, so OBS can capture each one.
-    if (hwnd_) SetWindowTextW(hwnd_, on ? (opt_.index ? L"AirGlass (OBS 2)" : L"AirGlass (OBS)") : L"AirGlass");
+    if (hwnd_) SetWindowTextW(hwnd_, on ? (opt_.index ? L"AirMirror (OBS 2)" : L"AirMirror (OBS)") : L"AirMirror");
     UpdateControls();
     Wake();
 }
 
 void GlassWindow::ToggleRegionZoom() {
     if (!sessionLive_ || !visible_) return;
-    if (!pro_) {
-        if (onUpgradeRequested) onUpgradeRequested(kProZoom);
-        return;
-    }
     if (Zoomed() || zoomArmed_ || zoomSelecting_) {
         ResetZoom();
         return;
@@ -1776,10 +1753,6 @@ void GlassWindow::ZoomToSelection(const RectF& sel) {
 
 void GlassWindow::ToggleDrawMode() {
     if (!sessionLive_ || !visible_) return;
-    if (!pro_) {
-        if (onUpgradeRequested) onUpgradeRequested(kProDraw);
-        return;
-    }
     SetDrawMode(!drawMode_);
 }
 
@@ -2197,7 +2170,7 @@ void GlassWindow::ShowWindowForSession() {
     }
     if (debugFsIn_ > 0) SetTimer(hwnd_, kTimerDebugFsIn, UINT(debugFsIn_ * 1000), nullptr);
     if (debugFsOut_ > 0) SetTimer(hwnd_, kTimerDebugFsOut, UINT(debugFsOut_ * 1000), nullptr);
-    if ((tv_ && tvLayout_.mode == TvLayout::Full) || !pro_ || (opt_.startFull && !tv_)) EnterFullscreen(mon);
+    if ((tv_ && tvLayout_.mode == TvLayout::Full) || (opt_.startFull && !tv_)) EnterFullscreen(mon);
     if (tvHighlight_ >= 0) {
         std::lock_guard<std::mutex> lk(stateMu_);
         shared_.hoverBtn = tvHighlight_;
@@ -2268,7 +2241,7 @@ void GlassWindow::BringToFront() {
     SetForegroundWindow(hwnd_);
 }
 
-// Windows lets only the foreground process hand out the focus, and AirGlass is a background (tray) process, so a
+// Windows lets only the foreground process hand out the focus, and AirMirror is a background (tray) process, so a
 // plain SetForegroundWindow is refused and the keys keep going to whatever had them (often the desktop). Joining
 // the foreground window's input queue for the moment of the switch (AttachThreadInput) is accepted; if even that is
 // refused, an empty input event makes this process the last to have sent input, which lifts the lock.
@@ -2611,10 +2584,9 @@ void GlassWindow::ShowContextMenu(POINT pt) {
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING | (pinned_ ? MF_CHECKED : 0), 1, L"Keep on top\tP");
     AppendMenuW(m, MF_STRING | (fullscreen_ ? MF_CHECKED : 0), 2, L"Full screen\tF");
-    AppendMenuW(m, MF_STRING | (ObsMode() ? MF_CHECKED : 0), 4, pro_ ? L"OBS mode\tO" : L"OBS mode (Pro)…");
-    AppendMenuW(m, MF_STRING, 5,
-                !pro_ ? L"Zoom into a region (Pro)…" : Zoomed() ? L"Zoom out\tZ" : L"Zoom into a region\tZ");
-    AppendMenuW(m, MF_STRING | (drawMode_ ? MF_CHECKED : 0), 6, pro_ ? L"Draw on screen\tD" : L"Draw on screen (Pro)…");
+    AppendMenuW(m, MF_STRING | (ObsMode() ? MF_CHECKED : 0), 4, L"OBS mode\tO");
+    AppendMenuW(m, MF_STRING, 5, Zoomed() ? L"Zoom out\tZ" : L"Zoom into a region\tZ");
+    AppendMenuW(m, MF_STRING | (drawMode_ ? MF_CHECKED : 0), 6, L"Draw on screen\tD");
     if (HasDrawing()) AppendMenuW(m, MF_STRING, 7, L"Clear drawing\tC");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, 3, L"Disconnect");
@@ -2631,10 +2603,6 @@ void GlassWindow::ShowContextMenu(POINT pt) {
 
 void GlassWindow::MediaKey(const char* action) {
     if (!sessionLive_) return;
-    if (!pro_) {
-        if (onUpgradeRequested) onUpgradeRequested(kProMedia);
-        return;
-    }
     if (onMediaKey) onMediaKey(action);
 }
 
@@ -2835,10 +2803,6 @@ LRESULT GlassWindow::WndProc(UINT m, WPARAM w, LPARAM l) {
     case WM_LBUTTONDOWN: {
         float x = float(GET_X_LPARAM(l)), y = float(GET_Y_LPARAM(l));
         if (sessionLive_ && (zoomArmed_ || (w & MK_CONTROL))) {  // region zoom: Z then drag, or Ctrl+drag
-            if (!pro_) {
-                if (onUpgradeRequested) onUpgradeRequested(kProZoom);
-                return 0;
-            }
             zoomArmed_ = false;
             zoomSelecting_ = true;
             zoomFrom_ = POINT{LONG(x), LONG(y)};
@@ -2985,17 +2949,17 @@ LRESULT GlassWindow::WndProc(UINT m, WPARAM w, LPARAM l) {
             else if (drawMode_) SetDrawMode(false);
             else if (fullscreen_) ExitFullscreen();
             return 0;
-        case 'D':  // Pro: draw on the picture
+        case 'D':  // draw on the picture
             ToggleDrawMode();
             return 0;
         case 'C':
-            if (pro_) ClearDrawing(true);
+            ClearDrawing(true);
             return 0;
         case 'E':
             if (drawMode_) SetDrawTool(kEraser);
             return 0;
         case VK_BACK:
-            if (pro_) UndoStroke();
+            UndoStroke();
             return 0;
         case '1':
         case '2':
@@ -3015,7 +2979,7 @@ LRESULT GlassWindow::WndProc(UINT m, WPARAM w, LPARAM l) {
         case 'H':
             if (drawMode_) SetDrawTool(kHighlighter);
             return 0;
-        case 'Z':  // Pro: region zoom
+        case 'Z':  // region zoom
             ToggleRegionZoom();
             return 0;
         case VK_F11:
@@ -3031,34 +2995,26 @@ LRESULT GlassWindow::WndProc(UINT m, WPARAM w, LPARAM l) {
         case VK_TAB:  // two devices at once: the other window (and its sound)
             if (onNextWindow) onNextWindow();
             return 0;
-        case 'S':  // Pro: screenshot (the caller picks the file name)
+        case 'S':  // screenshot (the caller picks the file name)
             if (!sessionLive_) return 0;
-            if (!pro_) {
-                if (onUpgradeRequested) onUpgradeRequested(kProScreenshot);
-            } else if (onScreenshotKey) {
-                onScreenshotKey();
-            }
+            if (onScreenshotKey) onScreenshotKey();
             return 0;
-        case 'O':  // Pro: OBS mode
+        case 'O':  // OBS mode
             ToggleObsMode();
             return 0;
-        case VK_SPACE:  // Pro: play / pause on the sender (draw mode uses no Space; a held key doesn't repeat it)
+        case VK_SPACE:  // play / pause on the sender (draw mode uses no Space; a held key doesn't repeat it)
             if (!(l & (1 << 30))) MediaKey("playpause");
             return 0;
         case VK_RIGHT:
         case VK_LEFT:
         case VK_UP:
-        case VK_DOWN:  // Pro: Ctrl+arrows: next / previous track, sender volume up / down (these repeat)
+        case VK_DOWN:  // Ctrl+arrows: next / previous track, sender volume up / down (these repeat)
             if (GetKeyState(VK_CONTROL) >= 0) break;
             MediaKey(w == VK_RIGHT ? "next" : w == VK_LEFT ? "prev" : w == VK_UP ? "volumeup" : "volumedown");
             return 0;
-        case 'R':  // Pro: start/stop recording
+        case 'R':  // start/stop recording
             if (!sessionLive_) return 0;
-            if (!pro_) {
-                if (onUpgradeRequested) onUpgradeRequested(kProRecord);
-            } else if (onRecordToggle) {
-                onRecordToggle();
-            }
+            if (onRecordToggle) onRecordToggle();
             return 0;
         default: break;
         }

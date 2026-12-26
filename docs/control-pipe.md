@@ -1,16 +1,16 @@
 # Control pipe API
 
-Another app on the same PC can **place and drive the AirGlass window** and **control AirPlay music** over a named pipe.
-It was built for a living-room "TV Mode" shell that's driven with a remote: AirGlass floats over whatever is on screen
+Another app on the same PC can **place and drive the AirMirror window** and **control AirPlay music** over a named pipe.
+It was built for a living-room "TV Mode" shell that's driven with a remote: AirMirror floats over whatever is on screen
 and never steals keyboard focus.
 
-* Pipe: `\\.\pipe\AirGlass.Control` (loopback test instance: `\\.\pipe\AirGlass.Control.Loopback`)
+* Pipe: `\\.\pipe\AirMirror.Control` (loopback test instance: `\\.\pipe\AirMirror.Control.Loopback`)
 * UTF-8 JSON, **one object per line**, in both directions. Several clients may connect.
 * Security: the pipe's DACL allows only the current user, and remote clients are rejected.
 * A client that stops reading is dropped after 500 ms.
 
 While at least one client is connected the window is **TV-controlled**: topmost, `WS_EX_NOACTIVATE`, placed by
-`layout`, with a 4-button capsule (full · corner · size · stop). When the last client disconnects, AirGlass waits 5 s
+`layout`, with a 4-button capsule (full · corner · size · stop). When the last client disconnects, AirMirror waits 5 s
 (so a client restart doesn't flicker) and then returns to normal desktop behaviour.
 
 > [!NOTE]
@@ -18,15 +18,15 @@ While at least one client is connected the window is **TV-controlled**: topmost,
 > leaving full screen.
 
 > [!NOTE]
-> **Two devices at once (Pro).** Each mirroring session has its own window and its own `started` / `stopped` events
+> **Two devices at once.** Each mirroring session has its own window and its own `started` / `stopped` events
 > (by `session`). Commands (`layout`, `highlight`, `press`, `stop`) drive the **most recent** session's window, and
-> `size` / `state` describe it. When that session ends while the other still runs, AirGlass sends a fresh `state`
+> `size` / `state` describe it. When that session ends while the other still runs, AirMirror sends a fresh `state`
 > for the one that is left and commands drive it from then on. A third device takes over the oldest session, which
 > gets `stopped` with `reason` `takeover`. `state` also has `sessions`, the number of sessions mirroring.
 
-## AirGlass → client (events)
+## AirMirror → client (events)
 
-On connect, AirGlass sends `state`:
+On connect, AirMirror sends `state`:
 
 ```json
 {"event":"state","version":1,"receiver":"Living Room PC","session":0,"device":"","model":"","width":0,"height":0,
@@ -48,13 +48,13 @@ On connect, AirGlass sends `state`:
 ```json
 {"event":"nowplaying","session":9,"active":true,"device":"…","title":"…","artist":"…","album":"…",
  "durationMs":215000,"positionMs":12345,"rate":1,"artworkSeq":3,"artworkType":"image/jpeg",
- "artworkPath":"C:\\Users\\you\\AppData\\Local\\AirGlass\\nowplaying.jpg",
+ "artworkPath":"C:\\Users\\you\\AppData\\Local\\AirMirror\\nowplaying.jpg",
  "volume":0.8,"controls":true,"codec":"ALAC","sampleRate":44100,"bitDepth":16,"lossless":true}
 ```
 
 Artwork is written atomically, so a new `artworkSeq` means a new file.
 
-## Client → AirGlass (commands)
+## Client → AirMirror (commands)
 
 | Command | Effect |
 |---|---|
@@ -66,14 +66,14 @@ Artwork is written atomically, so a new `artworkSeq` means a new file.
 | `{"cmd":"stop"}` | end the mirroring session |
 | `{"cmd":"media","action":"playpause","rid":"m3"}` | `play`, `pause`, `playpause`, `next`, `prev`, `volumeup`, `volumedown` (a step on the sender), or `volume` with `"value":0..1` |
 
-Geometry is AirGlass's job. Sizes `s`, `m` and `l` are equal-area: a 16:9 picture gets 28 / 40 / 55 % of the screen width,
+Geometry is AirMirror's job. Sizes `s`, `m` and `l` are equal-area: a 16:9 picture gets 28 / 40 / 55 % of the screen width,
 and other shapes get the same area. Corners are `br`, `bl`, `tr` and `tl`, and the corner is kept when the device rotates.
 
 ## Minimal client (Node.js)
 
 ```js
 const net = require('net');
-const pipe = net.connect('\\\\.\\pipe\\AirGlass.Control');
+const pipe = net.connect('\\\\.\\pipe\\AirMirror.Control');
 let buf = '';
 pipe.on('data', d => {
   buf += d;

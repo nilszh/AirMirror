@@ -1,4 +1,4 @@
-// Allow-list prompt: "Allow <device> to use AirGlass?" when a device that isn't known yet starts mirroring or audio.
+// Allow-list prompt: "Allow <device> to use AirMirror?" when a device that isn't known yet starts mirroring or audio.
 #pragma once
 
 #include "common.h"

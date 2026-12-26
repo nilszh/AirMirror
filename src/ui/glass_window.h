@@ -18,9 +18,9 @@ public:
         bool pinned = false;
         int longPortrait = 0;   // remembered slab long side (px) per orientation
         int longLandscape = 0;
-        bool obs = false;       // OBS mode (Pro)
-        int index = 0;          // 0 = the first window, 1 = the second (Pro: two devices at once)
-        bool startFull = false;  // [window] full=1: every session opens full screen (Esc still floats it in Pro)
+        bool obs = false;       // OBS mode
+        int index = 0;          // 0 = the first window, 1 = the second (two devices at once)
+        bool startFull = false;  // [window] full=1: every session opens full screen (Esc still floats it)
     };
     // Placement requested by TV Mode (over the control pipe).
     struct TvLayout {
@@ -54,10 +54,6 @@ public:
     void TakeFocus();
     Options CurrentOptions() const { return opt_; }
 
-    // Free edition: every session opens full screen, and leaving it (Esc, F, double-click, the
-    // capsule, TV float) calls onUpgradeRequested instead. Pro unlocks the window.
-    void SetPro(bool pro);
-    bool Pro() const { return pro_; }
     HWND Hwnd() const { return hwnd_; }
 
     // TV Mode control (UI thread). While TV-controlled the window floats topmost at a corner,
@@ -80,40 +76,30 @@ public:
     std::function<void()> onNextWindow;  // Tab: go to the other mirroring window (two devices at once)
     std::function<void()> onOptionsChanged;
     std::function<void(bool byUser)> onTvLayoutChanged;
-    // A Pro feature was used in the free edition: kProWindow (leaving full screen), kProScreenshot, kProRecord,
-    // kProObs (OBS mode), kProZoom (region zoom), kProDraw (drawing on the picture); kProAllowList (asking before
-    // new devices connect) and kProPin (requiring a code to connect) come from the tray menu; kProTwoDevices (a
-    // second device took over the session) from the app; kProMedia (media keys) from the window or the tray.
-    enum ProFeature {
-        kProWindow = 0, kProScreenshot = 1, kProRecord = 2, kProObs = 3, kProZoom = 4, kProDraw = 5, kProAllowList = 6,
-        kProPin = 7, kProTwoDevices = 8, kProMedia = 9
-    };
-    std::function<void(int feature)> onUpgradeRequested;
-
-    // Pro: screenshot of the glass window (PNG with transparency, saved by the caller's path) and the
+    // Screenshot of the glass window (PNG with transparency, saved by the caller's path) and the
     // mirrored picture alone on the clipboard. Rendered on the next frame; onScreenshot reports back
     // on the UI thread.
     void RequestScreenshot(const std::wstring& path);
     std::function<void(bool ok, const std::wstring& path)> onScreenshot;
-    std::function<void()> onScreenshotKey;  // S key (Pro): the caller picks the file and calls RequestScreenshot
-    // Pro: MP4 recording of the mirrored stream (R key or tray menu -> onRecordToggle).
+    std::function<void()> onScreenshotKey;  // S key: the caller picks the file and calls RequestScreenshot
+    // MP4 recording of the mirrored stream (R key or tray menu -> onRecordToggle).
     Recorder& Rec() { return recorder_; }
     std::function<void()> onRecordToggle;
-    // Pro: media keys for the sender (its AirPlay remote control): Space "playpause", Ctrl+Right "next",
+    // media keys for the sender (its AirPlay remote control): Space "playpause", Ctrl+Right "next",
     // Ctrl+Left "prev", Ctrl+Up "volumeup", Ctrl+Down "volumedown".
     std::function<void(const char* action)> onMediaKey;
     // The picture inside the video frame changed size (black side bars detected or gone).
     std::function<void(uint64_t sid, int width, int height)> onContentSize;
 
-    // Pro: OBS mode (O key, tray or window menu). An opaque window for OBS Window Capture: chroma-key green
-    // (#00B140) round the picture, no glass, shadow or capsule, and the fixed title "AirGlass (OBS)".
+    // OBS mode (O key, tray or window menu). An opaque window for OBS Window Capture: chroma-key green
+    // (#00B140) round the picture, no glass, shadow or capsule, and the fixed title "AirMirror (OBS)".
     void ToggleObsMode();
-    bool ObsMode() const { return obs_ && pro_; }
-    // Pro: region zoom. Z (or the menus) then drag a rectangle, or Ctrl+drag, to zoom smoothly into that part of
+    bool ObsMode() const { return obs_; }
+    // Region zoom. Z (or the menus) then drag a rectangle, or Ctrl+drag, to zoom smoothly into that part of
     // the picture; Z again, Esc or a double-click zooms back out. Screenshots and OBS mode show the zoomed view.
     void ToggleRegionZoom();
     bool Zoomed() const { return zoomS_ < 0.999f; }
-    // Pro: draw on the picture. D (or the menus) toggles draw mode, where drags draw instead of moving the window.
+    // Draw on the picture. D (or the menus) toggles draw mode, where drags draw instead of moving the window.
     // P pen, A arrow, H highlighter, E eraser (removes the strokes it touches); 1-4 red, yellow, green, blue;
     // Backspace undoes the last change (a stroke, an erase or a clear), C clears them all. In draw mode a toolbar on
     // the picture offers the same with the mouse, and a Done button. Strokes are kept in picture coordinates, so
@@ -159,7 +145,7 @@ private:
         int hoverBtn = -1;
         bool pressing = false, pinned = false;
         bool tv = false;
-        bool obs = false;  // OBS mode in effect (Pro)
+        bool obs = false;  // OBS mode in effect
         int tvCorner = 0, tvSize = 0;
         float tvBoost = 1.0f;  // controls readable from the couch: 1080p-equivalent size on big screens
         float aspect = 0.4613f;
@@ -348,8 +334,7 @@ private:
     POINT dragStart_{};
     bool inSizeMove_ = false, sizing_ = false, movedInLoop_ = false;
     Options opt_;
-    bool pro_ = true;
-    bool obs_ = false;  // OBS mode chosen (in effect only with Pro)
+    bool obs_ = false;
     bool zoomArmed_ = false, zoomSelecting_ = false;  // Z pressed / dragging the zoom rectangle
     POINT zoomFrom_{};
     float zoomCx_ = 0.5f, zoomCy_ = 0.5f, zoomS_ = 1.0f;  // target region (picture uv), 1 = the whole picture
@@ -371,7 +356,7 @@ private:
     // Test hooks (environment variables), used for automated screenshots.
     int debugHover_ = -1;
     float debugFsIn_ = 0, debugFsOut_ = 0;
-    std::wstring snapDir_;              // AIRGLASS_DEBUG_SNAPSHOT: render hidden, save frames here
+    std::wstring snapDir_;              // AIRMIRROR_DEBUG_SNAPSHOT: render hidden, save frames here
     std::vector<float> snapTimes_;      // seconds after session start
     size_t snapNext_ = 0;
     double sessionStart_ = 0;

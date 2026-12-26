@@ -1,4 +1,4 @@
-// First-run welcome window: says AirGlass is running, how to connect, and where the tray icon lives.
+// First-run welcome window: says AirMirror is running, how to connect, and where the tray icon lives.
 #pragma once
 
 #include "common.h"
