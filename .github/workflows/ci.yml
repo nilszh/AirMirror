@@ -192,34 +192,3 @@ jobs:
         with:
           name: AirMirror-Setup-ci
           path: dist/*.exe
-
-  website:
-    name: Website container
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: website
-    steps:
-      - uses: actions/checkout@v7
-      - name: Start it as on the server and check every page and header
-        run: |
-          docker network create nginx-proxy-manager
-          if docker compose config -q 2>/dev/null; then echo "must not start without .env"; exit 1; fi
-          sed "s/^LEGAL_HOSTING=.*/LEGAL_HOSTING='Müller-Test GmbH'/" .env.example > .env
-          if docker compose up -d 2>/dev/null; then echo "must not start without contact.png"; exit 1; fi
-          mkdir private && cp public/icon.png private/contact.png
-          docker compose up -d --wait
-          docker compose exec -T web nginx -t
-          for p in / /de/ /legal/ /privacy/ /de/impressum/ /de/datenschutz/ /style.css /app.js /icon.png; do curl -fsS -o /dev/null -w "$p %{http_code}\n" "http://127.0.0.1:8100$p"; done
-          curl -fsS http://127.0.0.1:8100/de/ | grep -q 'lang="de"'
-          for p in /legal/ /privacy/ /de/impressum/ /de/datenschutz/; do
-            curl -fsS "http://127.0.0.1:8100$p" > page.html
-            grep -q 'contact.png' page.html
-            if sed 's/<!--.*-->//' page.html | grep '{{'; then echo "$p: placeholder left"; exit 1; fi
-          done
-          curl -fsS http://127.0.0.1:8100/privacy/ | grep -q 'Müller-Test GmbH'
-          curl -fsS http://127.0.0.1:8100/contact.png | cmp - private/contact.png
-          curl -sI http://127.0.0.1:8100/ | grep -i content-security-policy
-          curl -sI http://127.0.0.1:8100/de | grep -i '^location: /de/'
-          docker run --rm --network nginx-proxy-manager curlimages/curl -fsS -o /dev/null -w "via npm network %{http_code}\n" http://airmirror-web/

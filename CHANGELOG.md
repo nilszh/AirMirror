@@ -9,7 +9,7 @@ First version, based on AirGlass 1.0.6 (commit 43845ad).
   (`AirMirror.Control`) and installer id, so it runs next to an installed AirGlass.
 - Screenshots and recordings are named `AirMirror DD-MM-YYYY HH.MM.SS`.
 - `deploy.ps1` also installs `avformat`, which the app needs to start.
-- A website with an English and a German version, and its Docker setup, in `website`.
+- A website in English and German: https://airmirror.nilszh.de
 - Building no longer needs the Windows SDK.
 - The AirGlass website, marketing images and store workflow are not included.
 

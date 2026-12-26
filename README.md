@@ -52,8 +52,8 @@ python build.py
 powershell -ExecutionPolicy Bypass -File deploy.ps1
 ```
 
-Needs Python 3, see [Building](docs/building.md). More in the [docs](docs/README.md). The website and its Docker setup are
-in [website](website/README.md).
+Needs Python 3, see [Building](docs/building.md). More in the [docs](docs/README.md).
+Website: [airmirror.nilszh.de](https://airmirror.nilszh.de)
 
 ## License
 
