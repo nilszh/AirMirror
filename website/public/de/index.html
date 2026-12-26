@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirMirror: iPhone, iPad und Mac auf den PC spiegeln</title>
+<meta name="description" content="AirMirror ist ein kostenloser AirPlay-Empfänger für Windows 10 und 11. Bildschirm spiegeln, aufnehmen, zeichnen und Musik verlustfrei hören, ohne Konto und ohne Bezahlversion.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#eef4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1419" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="AirMirror">
+<meta property="og:description" content="iPhone, iPad und Mac auf den Windows-PC spiegeln. Alle Funktionen frei.">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<script src="../app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Zum Inhalt</a>
+
+<header class="bar">
+  <a class="brand" href="#top"><img src="../icon.png" alt="" width="32" height="32">AirMirror</a>
+  <nav aria-label="Hauptmenü">
+    <a href="#features">Funktionen</a>
+    <a href="#setup">Einrichten</a>
+    <a href="#faq">Fragen</a>
+    <a href="https://github.com/nilszh/AirMirror">GitHub</a>
+    <a class="lang" href="../" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main id="content">
+  <section class="hero" id="top">
+    <div class="hero-text">
+      <h1>Dein iPhone, direkt auf dem Windows-Desktop.</h1>
+      <p>AirMirror empfängt AirPlay von iPhone, iPad und Mac. Auf dem Apple-Gerät musst du nichts installieren, und alle Funktionen sind frei.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/nilszh/AirMirror/releases/latest">Für Windows herunterladen</a>
+        <a class="link" href="https://github.com/nilszh/AirMirror">Quellcode ansehen</a>
+      </div>
+      <p class="fine">Windows 10 und 11, 64 Bit. Open Source unter GPL-3.0.</p>
+    </div>
+
+    <div class="demo">
+      <div class="stage" id="stage">
+        <div class="win" id="win" tabindex="0" role="group" aria-label="Demo-Fenster. Tasten: D zeichnen, Z zoomen, O OBS-Modus, G drehen, C Zeichnung löschen.">
+          <div class="screen" id="screen">
+            <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#143a5a"/><stop offset=".55" stop-color="#e58b6b"/><stop offset="1" stop-color="#ffd9a0"/></linearGradient>
+              </defs>
+              <rect width="400" height="400" fill="url(#sky)"/>
+              <circle cx="232" cy="222" r="34" fill="#fff0cf"/>
+              <path d="M0 262 70 214l46 30 62-58 70 62 52-34 100 62v124H0Z" fill="#7b4a63"/>
+              <path d="M0 300 60 272l80 34 76-44 84 46 100-32v124H0Z" fill="#4a3154"/>
+              <path d="M0 346c70-30 120-10 190-16s130-34 210-10v80H0Z" fill="#22213c"/>
+            </svg>
+            <div class="clock"><span id="date">Samstag, 26. Dezember</span><strong id="time">09:41</strong></div>
+          </div>
+          <canvas id="ink" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="keys" role="toolbar" aria-label="Demo ausprobieren">
+        <button type="button" data-act="draw" aria-pressed="false"><kbd>D</kbd> Zeichnen</button>
+        <button type="button" data-act="zoom" aria-pressed="false"><kbd>Z</kbd> Zoomen</button>
+        <button type="button" data-act="obs" aria-pressed="false"><kbd>O</kbd> OBS-Modus</button>
+        <button type="button" data-act="turn" aria-pressed="false">Gerät drehen</button>
+      </div>
+      <p class="fine">Nachgebaute Demo: Zieh das Fenster herum oder probier die Tasten aus.</p>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <h2>Eine Taste pro Werkzeug</h2>
+    <p class="lead">Sobald das Gerät spiegelt, genügt ein Tastendruck im Fenster. Die meisten Werkzeuge findest du auch im Menü des Symbols neben der Uhr.</p>
+    <dl class="keylist">
+      <div><dt><kbd>S</kbd></dt><dd><h3>Screenshot</h3><p>Speichert das Fenster als PNG und legt das Bild in die Zwischenablage.</p></dd></div>
+      <div><dt><kbd>R</kbd></dt><dd><h3>Aufnahme mit Ton</h3><p>Schreibt das Bild in Originalqualität als MP4, ohne es neu zu berechnen.</p></dd></div>
+      <div><dt><kbd>D</kbd></dt><dd><h3>Zeichnen</h3><p>Stift, Pfeil, Marker und Radierer, direkt auf dem gespiegelten Bild.</p></dd></div>
+      <div><dt><kbd>Z</kbd></dt><dd><h3>Bereich zoomen</h3><p>Rechteck aufziehen, und dieser Ausschnitt füllt das Fenster.</p></dd></div>
+      <div><dt><kbd>O</kbd></dt><dd><h3>OBS-Modus</h3><p>Grüner Hintergrund und fester Fenstertitel für Streams und Videos.</p></dd></div>
+      <div><dt><kbd>F</kbd></dt><dd><h3>Vollbild</h3><p>Oder das Fenster frei verschieben, vergrößern und mit <kbd>T</kbd> im Vordergrund halten.</p></dd></div>
+      <div><dt><kbd>Tab</kbd></dt><dd><h3>Zwei Geräte zugleich</h3><p>Jedes bekommt ein eigenes Fenster. Der Ton folgt dem aktiven.</p></dd></div>
+      <div><dt><kbd>Leertaste</kbd></dt><dd><h3>Medien steuern</h3><p>Pause, Titel und Lautstärke vom PC aus, wenn das Gerät es anbietet.</p></dd></div>
+    </dl>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Musik bleibt verlustfrei</h2>
+      <p>Schickst du Musik über den AirPlay-Knopf, kommt sie als Apple Lossless mit 16 Bit und 44,1 kHz an und wird bitgenau dekodiert. Beim Spiegeln läuft das Bild mit bis zu 60 Bildern pro Sekunde über die Grafikkarte.</p>
+    </div>
+    <div>
+      <h2>Du bestimmst, wer spiegeln darf</h2>
+      <p>AirMirror kann vor jedem neuen Gerät fragen oder einen vierstelligen Code verlangen. Bild und Ton bleiben in deinem Netzwerk. Es gibt kein Konto, keine Statistik und keine Lizenzprüfung.</p>
+    </div>
+  </section>
+
+  <section class="start" id="setup">
+    <h2>In drei Schritten eingerichtet</h2>
+    <ol>
+      <li><h3>Installieren</h3><p>Installer laden und starten. Windows fragt einmal nach Adminrechten, damit die Firewall AirMirror durchlässt.</p></li>
+      <li><h3>Gerät verbinden</h3><p>PC und Apple-Gerät müssen im selben Netzwerk sein. Eine VPN-App kann die Verbindung verhindern.</p></li>
+      <li><h3>Spiegeln</h3><p>Kontrollzentrum öffnen, auf „Bildschirmsynchronisierung“ tippen und den PC auswählen.</p></li>
+    </ol>
+  </section>
+
+  <section class="faq" id="faq">
+    <h2>Häufige Fragen</h2>
+    <details><summary>Warum warnt Windows beim Installieren?</summary><p>Der Installer ist nicht signiert, deshalb kann SmartScreen warnen. Über „Weitere Informationen“ und „Trotzdem ausführen“ geht es weiter. Der Quellcode ist offen, und zu jedem Release gibt es Prüfsummen.</p></details>
+    <details><summary>Mein PC taucht nicht in der Liste auf.</summary><p>Meist liegt es am Gast-WLAN, an einem VPN oder an der Firewall. Prüfe, ob beide Geräte am selben Router hängen, und starte AirMirror neu.</p></details>
+    <details><summary>Warum bleibt Netflix schwarz?</summary><p>Netflix und ähnliche Apps sperren geschützte Videos beim Spiegeln selbst. Daran kann AirMirror nichts ändern.</p></details>
+  </section>
+
+  <section class="end">
+    <h2>Bereit zum Spiegeln?</h2>
+    <a class="btn" href="https://github.com/nilszh/AirMirror/releases/latest">Für Windows herunterladen</a>
+  </section>
+</main>
+
+<footer>
+  <p>AirMirror, Open Source unter <a href="https://github.com/nilszh/AirMirror/blob/main/LICENSE">GPL-3.0</a>. <a href="https://github.com/nilszh/AirMirror/issues/new">Fehler melden</a></p>
+  <p>AirPlay, iPhone, iPad und Mac sind Marken von Apple Inc. AirMirror gehört nicht zu Apple.</p>
+</footer>
+</body>
+</html>

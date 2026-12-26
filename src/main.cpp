@@ -1,4 +1,4 @@
-// AirMirror - based on AirGlass 1.0.6 (https://github.com/jdkuk/AirGlass), GPL-3.0; modified, see README.md.
+// AirMirror - based on AirGlass 1.0.6 (https://github.com/jdkuk/AirGlass), GPL-3.0; modified, see THIRD_PARTY_NOTICES.md.
 // AirPlay screen mirroring receiver for Windows with a Liquid Glass popup window.
 #include "common.h"
 

@@ -191,3 +191,23 @@ jobs:
         with:
           name: AirMirror-Setup-ci
           path: dist/*.exe
+
+  website:
+    name: Website container
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start it as on the server and check every page and header
+        run: |
+          docker network create nginx-proxy-manager
+          docker compose up -d --wait
+          docker compose exec -T web nginx -t
+          for p in / /de/ /style.css /app.js /icon.png; do curl -fsS -o /dev/null -w "$p %{http_code}\n" "http://127.0.0.1:8100$p"; done
+          curl -fsS http://127.0.0.1:8100/de/ | grep -q 'lang="de"'
+          curl -sI http://127.0.0.1:8100/ | grep -i content-security-policy
+          curl -sI http://127.0.0.1:8100/de | grep -i '^location: /de/'
+          docker run --rm --network nginx-proxy-manager curlimages/curl -fsS -o /dev/null -w "via npm network %{http_code}\n" http://airmirror-web/

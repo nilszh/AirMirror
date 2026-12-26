@@ -44,5 +44,5 @@ jobs:
         run: |
           $files = Get-ChildItem dist -File
           $files | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" } | Set-Content dist/SHA256SUMS.txt
-          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --title "AirMirror $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "Siehe [CHANGELOG](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)."
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --title "AirMirror $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes "See the [changelog](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)."
           if ($LASTEXITCODE -ne 0) { exit 1 }
