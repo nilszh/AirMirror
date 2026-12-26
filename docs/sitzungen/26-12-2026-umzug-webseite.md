@@ -29,7 +29,7 @@ Ein zweiter Lauf hat den neuen Container gestartet.
 
 ## Schritte für Nils
 
-1. Im NPM beim Proxy Host `airmirror.nilszh.de` unter SSL *Force SSL* einschalten, die Seite antwortet noch ohne HTTPS.
+1. Erledigt: *Force SSL* für `airmirror.nilszh.de`. Offen: dasselbe im NPM für `nilszh.de`, die Seite antwortet noch ohne HTTPS.
 2. Erledigt: NPM-Logs werden nach spätestens 14 Tagen gelöscht. `scripts/clean-npm-logs.sh` läuft jede Nacht um 4:15 Uhr per Cron.
 3. Der alte Ordner `AirMirror` auf dem Server kann weg.
 
