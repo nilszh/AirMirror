@@ -8,18 +8,20 @@ services:
     # From .env (copy .env.example). Without the required values the site doesn't start.
     environment:
       NGINX_ENVSUBST_FILTER: "^LEGAL_"
-      LEGAL_NAME: ${LEGAL_NAME:?missing in .env}
-      LEGAL_STREET: ${LEGAL_STREET:?missing in .env}
-      LEGAL_CITY: ${LEGAL_CITY:?missing in .env}
-      LEGAL_EMAIL: ${LEGAL_EMAIL:?missing in .env}
-      LEGAL_CONTACT: ${LEGAL_CONTACT:?missing in .env}
-      LEGAL_EXTRA: ${LEGAL_EXTRA:-}
       LEGAL_HOSTING: ${LEGAL_HOSTING:?missing in .env}
-      LEGAL_LOG_DAYS: ${LEGAL_LOG_DAYS:?missing in .env}
+      LEGAL_ACCESS_LOG_DAYS: ${LEGAL_ACCESS_LOG_DAYS:?missing in .env}
+      LEGAL_ERROR_LOG_DAYS: ${LEGAL_ERROR_LOG_DAYS:?missing in .env}
       LEGAL_AUTHORITY: ${LEGAL_AUTHORITY:?missing in .env}
     volumes:
       - ./public:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      # Made with make-contact-image.ps1, never in git. Without it the site doesn't start.
+      - type: bind
+        source: ./private/contact.png
+        target: /srv/contact.png
+        read_only: true
+        bind:
+          create_host_path: false
     # Only for access by IP while there is no domain. Delete these two lines afterwards.
     ports:
       - "${WEB_PORT:-8100}:80"

@@ -23,19 +23,18 @@
   </nav>
 </header>
 
-<!-- The {{LEGAL_...}} values come from website/.env on the server, see website/README.md. -->
+<!-- The contact image and the {{LEGAL_...}} values exist only on the server, see website/README.md. -->
 <main id="content">
   <section class="text">
     <h1>Datenschutz</h1>
     <h2>Verantwortlich</h2>
-    <p>{{LEGAL_NAME}}<br>{{LEGAL_STREET}}<br>{{LEGAL_CITY}}</p>
-    <p>E-Mail: <a href="mailto:{{LEGAL_EMAIL}}">{{LEGAL_EMAIL}}</a></p>
+    <img class="contact" src="../../contact.png" width="420" alt="Name, Anschrift, E-Mail-Adresse und Telefonnummer des Betreibers, als Bild dargestellt">
     <h2>Was diese Website speichert</h2>
     <p>Diese Website setzt keine Cookies, bindet nichts von anderen Anbietern ein und misst keine Besuche.</p>
     <h2>Aufruf der Seite</h2>
-    <p>Beim Aufruf überträgt dein Browser technisch notwendige Daten, zum Beispiel deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse und den Browsertyp. Ohne sie kann die Seite nicht ausgeliefert werden. Der Proxy vor der Website protokolliert diese Daten und löscht sie nach spätestens {{LEGAL_LOG_DAYS}} Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
+    <p>Beim Aufruf überträgt dein Browser technisch notwendige Daten, zum Beispiel deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Adresse und den Browsertyp. Ohne sie kann die Seite nicht ausgeliefert werden. Der Proxy vor der Website protokolliert diese Daten. Zugriffsprotokolle werden in der Regel nach etwa {{LEGAL_ACCESS_LOG_DAYS}} Tagen gelöscht, Fehlerprotokolle nach etwa {{LEGAL_ERROR_LOG_DAYS}} Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse ist der sichere Betrieb der Seite.</p>
     <h2>Hosting</h2>
-    <p>Betreiber und Standort des Servers: {{LEGAL_HOSTING}}</p>
+    <p>Betreiber des Servers: {{LEGAL_HOSTING}}</p>
     <h2>Links zu GitHub</h2>
     <p>Download und Quellcode liegen bei GitHub. Erst wenn du einen dieser Links anklickst, wird eine Verbindung zu GitHub aufgebaut. Dann gilt die <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
     <h2>Das Programm AirMirror</h2>

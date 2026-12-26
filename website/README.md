@@ -9,14 +9,18 @@ A static site in `public/`, served by nginx. No external fonts, scripts, cookies
 git clone https://github.com/nilszh/AirMirror.git
 cd AirMirror/website
 cp .env.example .env
-nano .env                # your details for the legal notice and privacy page
+nano .env                # hosting company, log times, authority
+mkdir -p private         # then copy contact.png into it, see below
 docker compose up -d
 ```
 
-Your name and address stay in `.env` on the server; git ignores that file. After changing it, run `docker compose up -d`.
-Without a `.env` the site doesn't start, so it never goes online without a legal notice.
+Name, address, email and phone number are shown as an image, so simple bots can't copy them as text. To make it on Windows,
+write the lines into `private/contact.txt`, run `make-contact-image.ps1` and copy `private/contact.png` to the same folder on the server.
 
-To see how long Nginx Proxy Manager keeps its logs (`LEGAL_LOG_DAYS`), look at `rotate` in:
+`.env` and `private/` are ignored by git. Without them the site doesn't start, so it never goes online without a legal notice.
+After changing one of them, run `docker compose up -d --force-recreate`.
+
+To see how long Nginx Proxy Manager keeps its logs (`LEGAL_ACCESS_LOG_DAYS`, `LEGAL_ERROR_LOG_DAYS`), look at `rotate` in:
 
 ```bash
 docker exec <npm-container> cat /etc/logrotate.d/nginx-proxy-manager
